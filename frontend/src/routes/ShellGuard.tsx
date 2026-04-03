@@ -1,0 +1,58 @@
+import { Navigate, Outlet, useNavigate } from 'react-router'
+import { useAuthStore } from '@/stores/authStore'
+import { useOrgStore } from '@/stores/orgStore'
+import { useContextStore } from '@/stores/contextStore'
+import { AccessDenied } from '@/components/shared/AccessDenied'
+import type { ShellType } from '@/types'
+
+interface ShellGuardProps {
+  /** Which shell this route group belongs to */
+  shell: ShellType
+}
+
+/**
+ * Route guard that checks if the current user can access a given shell.
+ * Wraps shell route groups (e.g. /company/*, /department/*)
+ */
+export function ShellGuard({ shell }: ShellGuardProps) {
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const { activeOrgId, activeOrg } = useOrgStore()
+  const canAccessShell = useContextStore((s) => s.canAccessShell)
+  const navigate = useNavigate()
+
+  const current = activeOrg()
+  const role = current?.role ?? null
+
+  const hasAccess = canAccessShell(role, isSuperAdmin, shell)
+
+  // Company and department shells require an active org
+  if ((shell === 'company' || shell === 'department') && !activeOrgId) {
+    return <Navigate to="/dashboard" replace />
+  }
+
+  if (!hasAccess) {
+    const grantedByMap: Record<ShellType, string> = {
+      platform: 'Super CEO / Super Admin',
+      company: 'CEO',
+      department: 'Team Lead / Project Manager',
+    }
+
+    const reasonMap: Record<ShellType, string> = {
+      platform: 'Раздел платформы доступен только пользователям с платформенными ролями.',
+      company: 'Для доступа к управлению компанией необходима соответствующая роль в организации.',
+      department: 'Рабочее пространство отдела доступно только участникам с нужными правами.',
+    }
+
+    return (
+      <AccessDenied
+        type="denied"
+        reason={reasonMap[shell]}
+        grantedBy={grantedByMap[shell]}
+        canRequest
+        onRequest={() => navigate(-1)}
+      />
+    )
+  }
+
+  return <Outlet />
+}

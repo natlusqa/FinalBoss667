@@ -1,0 +1,197 @@
+import { useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Building2, Mail, Shield, Users } from 'lucide-react'
+import { useOrgStore } from '@/stores/orgStore'
+import { useUsers } from '@/hooks/useAdmin'
+import { ROLE_LABELS, type OrgRole, type User } from '@/types'
+import { PageHeader } from '@/components/shared/PageHeader'
+import { DataTable, type ColumnDef } from '@/components/shared/DataTable'
+import { UserAvatar } from '@/components/shared/UserAvatar'
+import { DataMask } from '@/components/shared/DataMask'
+
+const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
+  super_ceo: 'bg-red-500/10 text-red-600',
+  ceo: 'bg-red-500/10 text-red-600',
+  superadmin: 'bg-blue-500/10 text-blue-600',
+  hr: 'bg-emerald-500/10 text-emerald-600',
+  recruiter: 'bg-indigo-500/10 text-indigo-600',
+  hiring_manager: 'bg-orange-500/10 text-orange-600',
+  accountant: 'bg-sky-500/10 text-sky-600',
+  sysadmin: 'bg-blue-500/10 text-blue-600',
+  team_lead: 'bg-amber-500/10 text-amber-600',
+  project_manager: 'bg-amber-500/10 text-amber-600',
+  developer: 'bg-violet-500/10 text-violet-600',
+  founder: 'bg-amber-500/10 text-amber-600',
+  member: 'bg-gray-500/10 text-gray-600',
+}
+
+function countByRole(users: User[]) {
+  return users.reduce<Record<string, number>>((acc, user) => {
+    const role = user.org_role || 'member'
+    acc[role] = (acc[role] || 0) + 1
+    return acc
+  }, {})
+}
+
+export default function CompanyPeoplePage() {
+  const { t } = useTranslation()
+  const activeOrgId = useOrgStore((s) => s.activeOrgId)
+  const org = useOrgStore((s) => s.activeOrg())
+  const { data: users = [], isLoading } = useUsers(activeOrgId ?? '')
+  const [search, setSearch] = useState('')
+  const [roleFilter, setRoleFilter] = useState<string>('all')
+
+  const roleCounts = useMemo(() => countByRole(users), [users])
+
+  const filteredUsers = useMemo(
+    () =>
+      users.filter((user) => {
+        const matchesRole = roleFilter === 'all' || user.org_role === roleFilter
+        const query = search.trim().toLowerCase()
+        const matchesSearch =
+          !query ||
+          user.full_name?.toLowerCase().includes(query) ||
+          user.email?.toLowerCase().includes(query) ||
+          user.position?.toLowerCase().includes(query)
+
+        return matchesRole && matchesSearch
+      }),
+    [roleFilter, search, users],
+  )
+
+  const columns = useMemo<ColumnDef<User>[]>(
+    () => [
+      {
+        id: 'person',
+        header: t('companyPeople.employee', 'Сотрудник'),
+        cell: ({ row }) => (
+          <div className="flex items-center gap-3">
+            <UserAvatar
+              name={row.original.full_name}
+              src={row.original.avatar_url}
+              size="md"
+              status="offline"
+            />
+            <div className="min-w-0">
+              <p className="truncate font-medium text-foreground">{row.original.full_name}</p>
+              <p className="truncate text-xs text-muted-foreground">{row.original.position || t('companyPeople.noTitle', 'Должность не указана')}</p>
+            </div>
+          </div>
+        ),
+      },
+      {
+        id: 'contact',
+        header: t('companyPeople.contact', 'Контакты'),
+        cell: ({ row }) => (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 text-sm text-foreground">
+              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+              <DataMask maskedValue="••••@••••.••">{row.original.email}</DataMask>
+            </div>
+            <p className="text-xs text-muted-foreground">{row.original.phone || t('companyPeople.noPhone', 'Телефон не указан')}</p>
+          </div>
+        ),
+      },
+      {
+        id: 'role',
+        header: t('companyPeople.role', 'Роль'),
+        cell: ({ row }) => {
+          const role = (row.original.org_role || 'member') as OrgRole
+          const colorClass = ROLE_COLORS[role] || ROLE_COLORS.member!
+
+          return (
+            <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${colorClass}`}>
+              <Shield className="h-3 w-3" />
+              {ROLE_LABELS[role] || role}
+            </span>
+          )
+        },
+      },
+      {
+        id: 'department',
+        header: t('companyPeople.department', 'Отдел'),
+        cell: () => <span className="text-sm text-muted-foreground">{t('companyPeople.unassigned', 'Не назначен')}</span>,
+      },
+    ],
+    [t],
+  )
+
+  if (!activeOrgId) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <Building2 className="mb-4 h-12 w-12 text-muted-foreground/20" />
+        <h2 className="mb-2 text-lg font-semibold text-foreground">{t('company.noOrgSelected')}</h2>
+        <p className="text-sm text-muted-foreground">{t('company.selectOrgHint')}</p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={t('nav.employees', 'Сотрудники')}
+        description={t('companyPeople.description', 'Список сотрудников вашей компании, их ролей и контактная информация.')}
+        eyebrow={t('companyPeople.eyebrow', 'Коллеги в компании')}
+        breadcrumbs={[
+          { label: org?.orgName ?? t('shell.company'), to: '/company' },
+          { label: t('nav.employees', 'Сотрудники') },
+        ]}
+        badge={
+          <span className="inline-flex items-center rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-muted-foreground">
+            {t('companyPeople.employeeCount', { count: users.length })}
+          </span>
+        }
+      />
+
+      <div className="flex flex-wrap gap-2">
+        <RoleChip active={roleFilter === 'all'} onClick={() => setRoleFilter('all')}>
+          {t('companyPeople.all', 'Все')} ({users.length})
+        </RoleChip>
+        {Object.entries(roleCounts).map(([role, count]) => (
+          <RoleChip key={role} active={roleFilter === role} onClick={() => setRoleFilter(role)}>
+            {(ROLE_LABELS[role as OrgRole] || role)} ({count})
+          </RoleChip>
+        ))}
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <DataTable
+          columns={columns}
+          data={filteredUsers}
+          loading={isLoading}
+          searchable
+          globalFilter={search}
+          onGlobalFilterChange={setSearch}
+          searchPlaceholder={t('companyPeople.searchPlaceholder', 'Поиск по сотрудникам, ролям и должностям...')}
+          emptyIcon={Users}
+          emptyTitle={t('companyPeople.emptyTitle', 'Нет сотрудников')}
+          emptyDescription={t('companyPeople.emptyDescription', 'Измените поиск или фильтры.')}
+        />
+      </div>
+    </div>
+  )
+}
+
+function RoleChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={[
+        'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+        active
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
+      ].join(' ')}
+    >
+      {children}
+    </button>
+  )
+}

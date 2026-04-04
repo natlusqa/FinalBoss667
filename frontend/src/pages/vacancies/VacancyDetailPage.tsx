@@ -76,7 +76,7 @@ export default function VacancyDetailPage() {
   const [offerTerms, setOfferTerms] = useState('')
   const [offerExpiry, setOfferExpiry] = useState('')
 
-  const canReviewApplications = useMemo(() => ['hr', 'ceo', 'super_ceo', 'superadmin', 'recruiter', 'hiring_manager'].includes(role ?? ''), [role])
+  const canReviewApplications = useMemo(() => ['hr', 'ceo', 'founder', 'superadmin', 'recruiter', 'hiring_manager'].includes(role ?? ''), [role])
 
   useEffect(() => {
     if (!selectedApplicationId && applications.length > 0) {

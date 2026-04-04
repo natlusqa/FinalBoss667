@@ -320,13 +320,14 @@ function RoleDashboard({ role, profile }: { role: OrgRole | null; profile: Profi
 
   // Role-specific quick actions and info
   const roleConfigs: Partial<Record<OrgRole, { title: string; description: string; actions: { label: string; icon: typeof Shield; to: string }[] }>> = {
-    super_ceo: {
-      title: t('cabinet.superCeoTitle', 'Панель Super CEO'),
-      description: t('cabinet.superCeoDesc', 'Управление компаниями, пользователями и платформой'),
+    founder: {
+      title: t('cabinet.founderTitle', 'Панель Основателя'),
+      description: t('cabinet.founderDesc', 'Полный доступ к управлению компанией'),
       actions: [
-        { label: t('nav.companies', 'Компании'), icon: Building2, to: '/platform/companies' },
-        { label: t('nav.platformUsers', 'Пользователи'), icon: Users, to: '/platform/users' },
+        { label: t('nav.employees', 'Сотрудники'), icon: Users, to: '/company/people' },
+        { label: t('nav.departments', 'Отделы'), icon: FolderOpen, to: '/company/projects' },
         { label: t('nav.reports', 'Отчёты'), icon: BarChart3, to: '/reports' },
+        { label: t('company.manageRoles', 'Роли и права'), icon: Shield, to: '/company/roles' },
       ],
     },
     ceo: {
@@ -393,11 +394,11 @@ function RoleDashboard({ role, profile }: { role: OrgRole | null; profile: Profi
         { label: t('nav.employees', 'Сотрудники'), icon: Users, to: '/company/people' },
       ],
     },
-    founder: {
-      title: t('cabinet.founderTitle', 'Панель Учредителя'),
-      description: t('cabinet.founderDesc', 'Обзор компании и документация'),
+    admin: {
+      title: t('cabinet.adminTitle', 'Панель Администратора'),
+      description: t('cabinet.adminDesc', 'Настройка ролей и технические настройки компании'),
       actions: [
-        { label: t('nav.documents', 'Документы'), icon: ClipboardCheck, to: '/company/documents' },
+        { label: t('company.manageRoles', 'Роли и права'), icon: Shield, to: '/company/roles' },
         { label: t('nav.employees', 'Сотрудники'), icon: Users, to: '/company/people' },
       ],
     },

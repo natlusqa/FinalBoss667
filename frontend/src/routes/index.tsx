@@ -39,6 +39,7 @@ const JoinRequestsPage = lazy(() => import('@/pages/admin/JoinRequestsPage'))
 const TeamsPage = lazy(() => import('@/pages/admin/TeamsPage'))
 const NotificationsPage = lazy(() => import('@/pages/admin/NotificationsPage'))
 const SubscriptionPage = lazy(() => import('@/pages/admin/SubscriptionPage'))
+const RoleManagementPage = lazy(() => import('@/pages/company/RoleManagementPage'))
 
 // ── Department (formerly Project) shell pages ──
 const ProjectSelectorPage = lazy(() => import('@/pages/project/ProjectSelectorPage'))
@@ -151,7 +152,8 @@ export const router = createBrowserRouter([
           { path: '/company/people', element: <W><CompanyPeoplePage /></W> },
           { path: '/company/teams', element: <W><TeamsPage /></W> },
           { path: '/company/projects', element: <W><ProjectsPage /></W> },
-          { path: '/company/approvals', element: <Navigate to="/company" replace /> },
+          { path: '/company/approvals', element: <W><CompanyApprovalsPage /></W> },
+          { path: '/company/roles', element: <W><RoleManagementPage /></W> },
           { path: '/company/join-requests', element: <W><JoinRequestsPage /></W> },
           { path: '/company/documents', element: <W><HRWorkspacePage /></W> },
           { path: '/company/analytics', element: <Navigate to="/company" replace /> },
@@ -209,7 +211,7 @@ export const router = createBrowserRouter([
       { path: '/company/support', element: <Navigate to="/company" replace /> },
       { path: '/company/integrations', element: <Navigate to="/company" replace /> },
       { path: '/company/system-logs', element: <Navigate to="/company" replace /> },
-      { path: '/company/role-permissions', element: <Navigate to="/company" replace /> },
+      { path: '/company/role-permissions', element: <Navigate to="/company/roles" replace /> },
       { path: '/company/audit', element: <Navigate to="/company" replace /> },
       // Legacy project → department redirects
       { path: '/project', element: <Navigate to="/department" replace /> },

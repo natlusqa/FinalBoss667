@@ -52,8 +52,8 @@ export function ContextSwitcher({ onCreateOrg }: { onCreateOrg?: () => void }) {
   const shellMeta = SHELL_META[currentShell] ?? SHELL_META.company
   const ShellIcon = shellMeta.icon
 
-  // Only super_ceo can create companies
-  const canCreateOrg = currentRole === 'super_ceo' || isSuperAdmin
+  // Only founder can create companies
+  const canCreateOrg = currentRole === 'founder' || isSuperAdmin
 
   function handleOrgShellSwitch(orgId: string, targetShell: ShellType) {
     setActiveOrg(orgId)
@@ -217,7 +217,7 @@ export function ContextSwitcher({ onCreateOrg }: { onCreateOrg?: () => void }) {
             )
           })}
 
-          {/* Create new org — ONLY for super_ceo */}
+          {/* Create new org — ONLY for founder */}
           {canCreateOrg && (
             <>
               <div className="mx-3 h-px bg-border" />

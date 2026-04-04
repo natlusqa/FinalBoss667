@@ -6,16 +6,16 @@ import { useMyOrgs } from '@/hooks/useOrg'
 import { cn } from '@/lib/utils'
 
 const ROLE_LABELS: Record<string, string> = {
-  super_ceo: 'Super CEO',
+  founder: 'Founder',
   ceo: 'CEO',
   superadmin: 'Super Admin',
   hr: 'HR',
   accountant: 'Accountant',
   sysadmin: 'System Admin',
+  admin: 'Admin',
   project_manager: 'PM',
   team_lead: 'Team Lead',
   developer: 'Developer',
-  founder: 'Founder',
   member: 'Member',
 }
 

@@ -69,9 +69,9 @@ export default function VacancyCatalogPage() {
 
   const vacancies = orgId ? orgVacancies : publicVacancies
   const loading = orgId ? orgLoading : publicLoading
-  const canManageVacancies = ['hr', 'ceo', 'super_ceo', 'superadmin', 'recruiter', 'hiring_manager'].includes(role ?? '')
-  const canPublishVacancies = ['hr', 'ceo', 'super_ceo', 'superadmin'].includes(role ?? '')
-  const canApproveBudget = ['accountant', 'ceo', 'super_ceo', 'superadmin'].includes(role ?? '')
+  const canManageVacancies = ['hr', 'ceo', 'founder', 'superadmin', 'recruiter', 'hiring_manager'].includes(role ?? '')
+  const canPublishVacancies = ['hr', 'ceo', 'founder', 'superadmin'].includes(role ?? '')
+  const canApproveBudget = ['accountant', 'ceo', 'founder', 'superadmin'].includes(role ?? '')
 
   const filtered = useMemo(() => {
     return vacancies.filter((vacancy) => {

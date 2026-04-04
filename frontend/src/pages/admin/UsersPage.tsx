@@ -63,7 +63,7 @@ export default function UsersPage() {
         cell: ({ row }) => (
           <StatusBadge
             variant={
-              row.original.org_role === 'super_ceo' || row.original.org_role === 'ceo'
+              row.original.org_role === 'founder' || row.original.org_role === 'ceo'
                 ? 'error'
                 : row.original.org_role === 'team_lead' || row.original.org_role === 'project_manager'
                   ? 'warning'

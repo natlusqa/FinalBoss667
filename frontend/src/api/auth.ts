@@ -42,3 +42,7 @@ export function forgotPassword(email: string) {
 export function resetPassword(token: string, new_password: string) {
   return api.post('/auth/reset-password', { token, new_password })
 }
+
+export function confirmAction(password: string, action: string = 'generic', payload?: Record<string, unknown>) {
+  return api.post('/auth/confirm-action', { password, action, payload })
+}

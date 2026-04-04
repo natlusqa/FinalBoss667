@@ -10,7 +10,7 @@ import { UserAvatar } from '@/components/shared/UserAvatar'
 import { DataMask } from '@/components/shared/DataMask'
 
 const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
-  super_ceo: 'bg-red-500/10 text-red-600',
+  founder: 'bg-red-500/10 text-red-600',
   ceo: 'bg-red-500/10 text-red-600',
   superadmin: 'bg-blue-500/10 text-blue-600',
   hr: 'bg-emerald-500/10 text-emerald-600',
@@ -18,10 +18,10 @@ const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
   hiring_manager: 'bg-orange-500/10 text-orange-600',
   accountant: 'bg-sky-500/10 text-sky-600',
   sysadmin: 'bg-blue-500/10 text-blue-600',
+  admin: 'bg-blue-500/10 text-blue-600',
   team_lead: 'bg-amber-500/10 text-amber-600',
   project_manager: 'bg-amber-500/10 text-amber-600',
   developer: 'bg-violet-500/10 text-violet-600',
-  founder: 'bg-amber-500/10 text-amber-600',
   member: 'bg-gray-500/10 text-gray-600',
 }
 

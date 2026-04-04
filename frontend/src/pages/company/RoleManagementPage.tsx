@@ -11,8 +11,13 @@ import {
   updateRolePermissions,
   resetRolePermissions,
   resetAllRolesPermissions,
-  type Permission,
 } from '@/api/roles'
+
+interface PermissionItem {
+  codename: string
+  name: string
+  description?: string
+}
 import { EmptyState } from '@/components/shared/EmptyState'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { StatCard } from '@/components/shared/StatCard'
@@ -21,8 +26,8 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 
 const ALL_ROLES: OrgRole[] = [
-  'super_ceo', 'ceo', 'superadmin', 'hr', 'recruiter', 'hiring_manager', 'accountant', 'sysadmin',
-  'team_lead', 'project_manager', 'developer', 'founder', 'member',
+  'founder', 'ceo', 'superadmin', 'hr', 'recruiter', 'hiring_manager', 'accountant', 'sysadmin',
+  'admin', 'team_lead', 'project_manager', 'developer', 'member',
 ]
 
 const CATEGORY_TRANSLATIONS: Record<string, string> = {
@@ -109,8 +114,8 @@ export default function RoleManagementPage() {
   const { activeOrgId, activeOrg } = useOrgStore()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [permissions, setPermissions] = useState<Permission[]>([])
-  const [permissionsByCategory, setPermissionsByCategory] = useState<Record<string, Permission[]>>({})
+  const [permissions, setPermissions] = useState<string[]>([])
+  const [permissionsByCategory, setPermissionsByCategory] = useState<Record<string, PermissionItem[]>>({})
   const [rolePermissions, setRolePermissions] = useState<Record<string, string[]>>({})
   const [selectedRole, setSelectedRole] = useState<OrgRole>('hr')
   const [hasChanges, setHasChanges] = useState(false)
@@ -132,12 +137,21 @@ export default function RoleManagementPage() {
         getOrgRolePermissions(activeOrgId),
       ])
 
-      setPermissions(permsRes.data)
-      setPermissionsByCategory(byCatRes.data)
+      // permsRes.data = { permissions: string[] }
+      setPermissions(permsRes.data.permissions ?? permsRes.data)
 
+      // byCatRes.data = { categories: Record<string, PermissionItem[]> }
+      const cats = byCatRes.data.categories ?? byCatRes.data
+      setPermissionsByCategory(cats)
+
+      // rolePermsRes.data = { roles: Record<string, { permissions: string[] }>, all_permissions: string[] }
+      const rolesData = rolePermsRes.data.roles ?? rolePermsRes.data
       const rolePermMap: Record<string, string[]> = {}
-      for (const rolePermission of rolePermsRes.data) {
-        rolePermMap[rolePermission.role] = rolePermission.permissions
+      if (rolesData && typeof rolesData === 'object') {
+        for (const [roleName, roleData] of Object.entries(rolesData)) {
+          const rd = roleData as { permissions?: string[] }
+          rolePermMap[roleName] = rd.permissions ?? []
+        }
       }
       setRolePermissions(rolePermMap)
     } catch (error) {
@@ -228,6 +242,7 @@ export default function RoleManagementPage() {
 
   const currentPerms = rolePermissions[selectedRole] || []
   const categories = useMemo(() => Object.keys(permissionsByCategory).sort(), [permissionsByCategory])
+  const totalPermissionCount = typeof permissions === 'object' && Array.isArray(permissions) ? permissions.length : 0
   const selectedRolePermissionCount = currentPerms.length
 
   if (!activeOrgId) {
@@ -337,7 +352,7 @@ export default function RoleManagementPage() {
                     <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${ROLE_COLORS[role]}`}>
                       {ROLE_LABELS[role]}
                     </span>
-                    <span className="text-xs text-muted-foreground">{permCount}/{permissions.length}</span>
+                    <span className="text-xs text-muted-foreground">{permCount}/{totalPermissionCount}</span>
                   </div>
                 </button>
               )

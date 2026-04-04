@@ -198,7 +198,7 @@ export default function CompaniesPage() {
                         )}
                       </div>
                     ) : (
-                      <span className="text-xs text-muted-foreground">{t('superadmin.createdBySuperCeo')}</span>
+                      <span className="text-xs text-muted-foreground">{t('superadmin.createdByFounder')}</span>
                     )}
                   </td>
                 </tr>

@@ -15,9 +15,9 @@ import { useState } from 'react'
 import { AvatarImage } from '@/components/shared/AvatarImage'
 
 // Roles that can see the admin/management section
-const MANAGEMENT_ROLES = new Set(['super_ceo', 'ceo', 'accountant'])
-const HR_ROLES = new Set(['super_ceo', 'ceo', 'hr', 'recruiter', 'hiring_manager'])
-const PROJECT_ROLES = new Set(['super_ceo', 'ceo', 'team_lead', 'project_manager'])
+const MANAGEMENT_ROLES = new Set(['founder', 'ceo', 'accountant'])
+const HR_ROLES = new Set(['founder', 'ceo', 'hr', 'recruiter', 'hiring_manager'])
+const PROJECT_ROLES = new Set(['founder', 'ceo', 'team_lead', 'project_manager'])
 
 export function Sidebar() {
   const { t } = useTranslation()

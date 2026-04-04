@@ -32,7 +32,7 @@ export function ShellGuard({ shell }: ShellGuardProps) {
 
   if (!hasAccess) {
     const grantedByMap: Record<ShellType, string> = {
-      platform: 'Super CEO / Super Admin',
+      platform: 'Super Admin',
       company: 'CEO',
       department: 'Team Lead / Project Manager',
     }

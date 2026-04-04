@@ -28,7 +28,8 @@ import { StatCard } from '@/components/shared/StatCard'
 
 function getRoleSubtitle(role: OrgRole | null, t: TFunction): string {
   switch (role) {
-    case 'super_ceo':
+    case 'founder':
+      return t('company.founderSubtitle', 'Обзор компании')
     case 'ceo':
       return t('company.ceoSubtitle', 'Управление компанией')
     case 'hr':
@@ -54,7 +55,7 @@ function getRoleSubtitle(role: OrgRole | null, t: TFunction): string {
 function getQuickActions(role: OrgRole | null, t: TFunction) {
   const actions: { label: string; description: string; icon: typeof Users; to: string }[] = []
 
-  if (role === 'ceo' || role === 'super_ceo') {
+  if (role === 'ceo' || role === 'founder') {
     actions.push(
       { label: t('company.managePeople'), description: 'Сотрудники, отделы и оргструктура компании', icon: Users, to: '/company/people' },
       { label: t('company.viewApprovals'), description: 'Согласования, решения и критические запросы', icon: ClipboardCheck, to: '/company/approvals' },
@@ -114,8 +115,11 @@ function getQuickActions(role: OrgRole | null, t: TFunction) {
 
   if (role === 'founder') {
     actions.push(
-      { label: t('company.viewPeople', 'Сотрудники'), description: 'Ключевые сотрудники и организационная структура', icon: Users, to: '/company/people' },
-      { label: t('company.manageProjects'), description: 'Проекты компании и исполнение по срокам', icon: FolderKanban, to: '/company/projects' },
+      { label: t('company.managePeople'), description: 'Сотрудники, отделы и оргструктура компании', icon: Users, to: '/company/people' },
+      { label: t('company.viewApprovals'), description: 'Согласования, решения и критические запросы', icon: ClipboardCheck, to: '/company/approvals' },
+      { label: t('company.manageProjects'), description: 'Портфель проектов и проектные риски', icon: FolderKanban, to: '/company/projects' },
+      { label: t('tariffs.title'), description: 'Подписка, счета и коммерческие лимиты компании', icon: CreditCard, to: '/company/subscription' },
+      { label: t('company.manageRoles', 'Роли и права'), description: 'Политика доступа, роли и ограничения', icon: Shield, to: '/company/roles' },
     )
   }
 

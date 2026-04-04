@@ -1,0 +1,242 @@
+# ─── Permission definitions ───────────────────────────────────────────────────
+# Each permission has a codename (used in code) and a human-readable description.
+# Categories are derived from the prefix before the dot.
+
+permissions:
+  # Organization
+  - codename: org.view
+    description: View organization details
+  - codename: org.manage
+    description: Manage organization settings
+  - codename: org.manage_members
+    description: Add/remove organization members
+  - codename: org.manage_roles
+    description: Assign roles to members
+  - codename: org.delete
+    description: Delete the organization
+
+  # Project
+  - codename: project.view
+    description: View projects
+  - codename: project.create
+    description: Create new projects
+  - codename: project.edit
+    description: Edit project settings
+  - codename: project.delete
+    description: Delete projects
+  - codename: project.manage_members
+    description: Manage project members
+
+  # Team
+  - codename: team.view
+    description: View teams
+  - codename: team.create
+    description: Create new teams
+  - codename: team.edit
+    description: Edit team settings
+  - codename: team.delete
+    description: Delete teams
+  - codename: team.manage_members
+    description: Manage team members
+
+  # Task
+  - codename: task.view
+    description: View own tasks
+  - codename: task.view_all
+    description: View all tasks in the organization
+  - codename: task.create
+    description: Create tasks
+  - codename: task.edit
+    description: Edit tasks
+  - codename: task.delete
+    description: Delete tasks
+  - codename: task.assign
+    description: Assign tasks to users
+  - codename: task.change_status
+    description: Change task status
+
+  # User
+  - codename: user.view
+    description: View user profiles
+  - codename: user.view_all
+    description: View all users in the organization
+  - codename: user.edit
+    description: Edit user profiles
+
+  # HR
+  - codename: hr.view_onboarding
+    description: View onboarding processes
+  - codename: hr.manage_onboarding
+    description: Manage onboarding processes
+  - codename: hr.view_offboarding
+    description: View offboarding processes
+  - codename: hr.manage_offboarding
+    description: Manage offboarding processes
+  - codename: hr.view_documents
+    description: View HR documents
+  - codename: hr.manage_documents
+    description: Manage HR documents
+  - codename: hr.view_leave
+    description: View leave requests
+  - codename: hr.manage_leave
+    description: Manage leave requests
+  - codename: hr.view_salary
+    description: View salary information
+  - codename: hr.manage_salary
+    description: Manage salaries
+  - codename: hr.view_performance
+    description: View performance reviews
+
+  # Report
+  - codename: report.view_own
+    description: View own reports
+  - codename: report.view_team
+    description: View team reports
+  - codename: report.view_org
+    description: View organization-wide reports
+  - codename: report.export
+    description: Export reports
+
+  # Audit
+  - codename: audit.view
+    description: View audit logs
+  - codename: audit.view_sensitive
+    description: View sensitive audit data
+  - codename: audit.export
+    description: Export audit logs
+
+  # Approval
+  - codename: approval.view
+    description: View approval requests
+  - codename: approval.approve
+    description: Approve pending actions
+  - codename: approval.reject
+    description: Reject pending actions
+  - codename: approval.create
+    description: Create approval requests
+
+  # Settings
+  - codename: settings.view
+    description: View organization settings
+  - codename: settings.edit
+    description: Edit organization settings
+  - codename: settings.manage_privacy
+    description: Manage privacy settings
+
+  # Role Management
+  - codename: role.view
+    description: View roles and their permissions
+  - codename: role.edit_permissions
+    description: Edit role permissions
+  - codename: role.create
+    description: Create custom roles
+  - codename: role.delete
+    description: Delete custom roles
+
+# ─── Role definitions ─────────────────────────────────────────────────────────
+# scope: "org" = company-level role, "platform" = admin panel role
+
+org_roles:
+  founder:
+    label: Founder (Основатель)
+    description: Full access to the company. Registration, moderation requests, tariff selection, reports, assigning/removing CEO, custom roles.
+    permissions: ALL
+
+  ceo:
+    label: CEO (Директор)
+    description: Operational management, approve hiring/firing, independently add HR and Admin roles, view employees and performance.
+    permissions:
+      - org.view
+      - org.manage
+      - org.manage_members
+      - org.manage_roles
+      - project.*
+      - team.*
+      - task.*
+      - user.*
+      - hr.*
+      - report.*
+      - audit.view
+      - audit.export
+      - approval.*
+      - settings.view
+      - settings.edit
+      - role.view
+      - role.edit_permissions
+      - role.create
+
+  hr:
+    label: HR
+    description: Hiring/firing, department transfers, position changes. All actions require CEO/Founder approval.
+    permissions:
+      - org.view
+      - org.manage_members
+      - user.*
+      - hr.*
+      - report.view_own
+      - report.view_team
+      - approval.view
+      - approval.create
+      - role.view
+
+  admin:
+    label: Admin (Системный администратор)
+    description: Custom roles, access levels, employee transfers, position changes, future tech settings. Cannot change tariff, delete company, or assign CEO.
+    permissions:
+      - org.view
+      - org.manage
+      - org.manage_members
+      - org.manage_roles
+      - project.view
+      - project.create
+      - project.edit
+      - project.manage_members
+      - team.view
+      - team.create
+      - team.edit
+      - team.manage_members
+      - task.view
+      - task.view_all
+      - user.*
+      - report.*
+      - audit.view
+      - approval.view
+      - approval.create
+      - settings.*
+      - role.*
+
+platform_roles:
+  superadmin:
+    label: SuperAdmin
+    description: Full platform access. Every action requires password re-entry.
+    permissions: ALL
+
+  tech_support:
+    label: Tech Support (Тех. поддержка)
+    description: Tickets, logs, basic user settings.
+
+  moderator:
+    label: Moderator (Модератор)
+    description: Review company creation/edit requests. Statuses — approve / request revision (with reason) / reject (with reason).
+
+  accounting:
+    label: Accounting (Бухгалтерия)
+    description: Company list, registration dates, tariffs, monthly payments, suspend for non-payment, notifications, overdue marks, payment history, discounts, revenue reports. Read-only financial data.
+
+  marketing:
+    label: Marketing (Маркетинг)
+    description: Edit all public site content (texts, images, banners, tariff descriptions). No access to company/user data.
+
+# ─── Approval workflow ────────────────────────────────────────────────────────
+# HR/Admin action → Has CEO? → Yes: CEO approves → Execute
+#                             → No:  Founder approves → Execute
+approval:
+  required_for:
+    - hire
+    - fire
+    - move_department
+    - change_position
+    - change_role
+  approver_resolution: |
+    If the organization has a user with the CEO role, the CEO approves.
+    Otherwise, the Founder approves.

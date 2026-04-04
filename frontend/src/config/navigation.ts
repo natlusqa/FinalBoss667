@@ -7,6 +7,7 @@ import {
   UserCheck, UserMinus,
   CreditCard,
   LifeBuoy, CheckSquare,
+  Shield, ClipboardCheck,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -39,17 +40,19 @@ export const companyNav: NavSection[] = [
   {
     labelKey: 'nav.sections.management',
     items: [
-      { to: '/company/join-requests', labelKey: 'nav.joinRequests', icon: UserPlus, roles: ['super_ceo', 'ceo', 'hr', 'recruiter'] },
-      { to: '/company/documents', labelKey: 'nav.documents', icon: Files, roles: ['super_ceo', 'ceo', 'hr', 'recruiter', 'founder'] },
-      { to: '/company/subscription', labelKey: 'tariffs.title', icon: CreditCard, roles: ['super_ceo', 'ceo', 'superadmin', 'accountant'] },
+      { to: '/company/approvals', labelKey: 'nav.approvals', icon: ClipboardCheck, roles: ['founder', 'ceo'] },
+      { to: '/company/roles', labelKey: 'nav.roleManagement', icon: Shield, roles: ['founder', 'admin'] },
+      { to: '/company/join-requests', labelKey: 'nav.joinRequests', icon: UserPlus, roles: ['founder', 'ceo', 'hr', 'recruiter'] },
+      { to: '/company/documents', labelKey: 'nav.documents', icon: Files, roles: ['founder', 'ceo', 'hr', 'recruiter'] },
+      { to: '/company/subscription', labelKey: 'tariffs.title', icon: CreditCard, roles: ['founder', 'ceo', 'superadmin', 'accountant'] },
     ],
   },
   {
     labelKey: 'nav.sections.hr',
     items: [
-      { to: '/company/hr', labelKey: 'nav.hrWorkspace', icon: Users, roles: ['super_ceo', 'ceo', 'hr', 'recruiter', 'hiring_manager'] },
-      { to: '/company/hr/onboarding', labelKey: 'nav.onboarding', icon: UserCheck, roles: ['super_ceo', 'ceo', 'hr'] },
-      { to: '/company/hr/offboarding', labelKey: 'nav.offboarding', icon: UserMinus, roles: ['super_ceo', 'ceo', 'hr'] },
+      { to: '/company/hr', labelKey: 'nav.hrWorkspace', icon: Users, roles: ['founder', 'ceo', 'hr', 'recruiter', 'hiring_manager'] },
+      { to: '/company/hr/onboarding', labelKey: 'nav.onboarding', icon: UserCheck, roles: ['founder', 'ceo', 'hr'] },
+      { to: '/company/hr/offboarding', labelKey: 'nav.offboarding', icon: UserMinus, roles: ['founder', 'ceo', 'hr'] },
     ],
   },
 ]
@@ -58,9 +61,9 @@ export const platformNav: NavSection[] = [
   {
     labelKey: 'nav.sections.overview',
     items: [
-      { to: '/platform', labelKey: 'nav.platformOverview', icon: LayoutDashboard, roles: ['super_ceo', 'superadmin', 'sysadmin'] },
-      { to: '/platform/companies', labelKey: 'nav.companies', icon: Building2, roles: ['super_ceo'] },
-      { to: '/platform/users', labelKey: 'nav.platformUsers', icon: Users, roles: ['super_ceo', 'superadmin'] },
+      { to: '/platform', labelKey: 'nav.platformOverview', icon: LayoutDashboard, requiresSuperAdmin: true },
+      { to: '/platform/companies', labelKey: 'nav.companies', icon: Building2, requiresSuperAdmin: true },
+      { to: '/platform/users', labelKey: 'nav.platformUsers', icon: Users, requiresSuperAdmin: true },
     ],
   },
 ]

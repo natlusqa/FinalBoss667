@@ -11,7 +11,7 @@ import { UserAvatar } from '@/components/shared/UserAvatar'
 import { toast } from 'sonner'
 
 const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
-  super_ceo: 'bg-red-500/10 text-red-600',
+  founder: 'bg-red-500/10 text-red-600',
   ceo: 'bg-red-500/10 text-red-600',
   superadmin: 'bg-blue-500/10 text-blue-600',
   hr: 'bg-emerald-500/10 text-emerald-600',
@@ -19,17 +19,17 @@ const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
   hiring_manager: 'bg-orange-500/10 text-orange-600',
   accountant: 'bg-sky-500/10 text-sky-600',
   sysadmin: 'bg-blue-500/10 text-blue-600',
+  admin: 'bg-blue-500/10 text-blue-600',
   team_lead: 'bg-amber-500/10 text-amber-600',
   project_manager: 'bg-amber-500/10 text-amber-600',
   developer: 'bg-violet-500/10 text-violet-600',
-  founder: 'bg-amber-500/10 text-amber-600',
   member: 'bg-gray-500/10 text-gray-600',
 }
 
-// Super CEO can assign these roles (not system_admin or super_ceo)
-const SUPER_CEO_ASSIGNABLE_ROLES: OrgRole[] = [
-  'ceo', 'superadmin', 'hr', 'recruiter', 'hiring_manager', 'accountant', 'project_manager', 'developer',
-  'team_lead', 'founder', 'member',
+// Founder can assign these roles
+const FOUNDER_ASSIGNABLE_ROLES: OrgRole[] = [
+  'ceo', 'superadmin', 'hr', 'recruiter', 'hiring_manager', 'accountant', 'admin', 'project_manager', 'developer',
+  'team_lead', 'member',
 ]
 
 // Super Admin can assign these roles
@@ -60,9 +60,9 @@ export default function PlatformUsersPage() {
 
   const roleCounts = useMemo(() => countByRole(users), [users])
 
-  const isSuperCeo = activeRole === 'super_ceo'
-  const assignableRoles = isSuperCeo ? SUPER_CEO_ASSIGNABLE_ROLES : SUPER_ADMIN_ASSIGNABLE_ROLES
-  const canManage = isSuperCeo || (activeRole === 'superadmin') || isSuperAdmin
+  const isFounder = activeRole === 'founder'
+  const assignableRoles = isFounder ? FOUNDER_ASSIGNABLE_ROLES : SUPER_ADMIN_ASSIGNABLE_ROLES
+  const canManage = isFounder || (activeRole === 'superadmin') || isSuperAdmin
 
   const filteredUsers = useMemo(
     () =>
@@ -141,9 +141,9 @@ export default function PlatformUsersPage() {
             return <span className="text-xs text-muted-foreground">{t('companyPeople.ownRoleLocked', 'Свою роль менять нельзя')}</span>
           }
 
-          // Cannot change super_ceo role
-          if (currentRole === 'super_ceo') {
-            return <span className="text-xs text-muted-foreground">Super CEO</span>
+          // Cannot change founder role
+          if (currentRole === 'founder') {
+            return <span className="text-xs text-muted-foreground">Founder</span>
           }
 
           return (
@@ -206,9 +206,9 @@ export default function PlatformUsersPage() {
         }
       />
 
-      {isSuperCeo && (
+      {isFounder && (
         <div className="rounded-xl border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          {t('platformUsers.superCeoHint', 'Режим Super CEO: вы можете назначать роли пользователям. Роли CEO, Super Admin, HR, Team Lead и другие доступны для назначения.')}
+          {t('platformUsers.founderHint', 'Режим Основателя: вы можете назначать роли пользователям. Роли CEO, Admin, HR, Team Lead и другие доступны для назначения.')}
         </div>
       )}
 

@@ -57,7 +57,7 @@ export function useCreateOrg() {
   return useMutation({
     mutationFn: (name: string) => createOrg(name).then((r) => r.data as Org),
     onSuccess: (org) => {
-      addOrg({ orgId: org.id, orgName: org.name, role: 'super_ceo' })
+      addOrg({ orgId: org.id, orgName: org.name, role: 'founder' })
       qc.invalidateQueries({ queryKey: queryKeys.org.myOrgs() })
     },
   })

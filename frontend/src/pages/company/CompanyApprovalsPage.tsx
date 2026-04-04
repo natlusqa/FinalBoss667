@@ -1,272 +1,206 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
+import { toast } from 'sonner'
 import {
-  AlertTriangle,
   Building2,
-  Calendar,
   CheckCircle2,
   ClipboardCheck,
   Clock,
+  Loader2,
   MessageSquare,
-  User,
   XCircle,
 } from 'lucide-react'
 import { useOrgStore } from '@/stores/orgStore'
-import { EmptyState } from '@/components/shared/EmptyState'
+import { useAuthStore } from '@/stores/authStore'
+import {
+  listApprovals,
+  approveApproval,
+  rejectApproval,
+  type Approval,
+} from '@/api/approvals'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { DataTable, type ColumnDef } from '@/components/shared/DataTable'
+import { EmptyState } from '@/components/shared/EmptyState'
 import { StatCard } from '@/components/shared/StatCard'
+import { ApprovalStatusBadge } from '@/components/shared/ApprovalStatusBadge'
+import { ApprovalModal } from '@/components/shared/ApprovalModal'
 import { Button } from '@/components/ui/button'
 
-type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'escalated'
-type ApprovalCategory = 'all' | 'personnel' | 'financial' | 'organizational' | 'policy'
-
-interface ApprovalItem {
-  id: string
-  title: string
-  category: ApprovalCategory
-  status: ApprovalStatus
-  requestedBy: string
-  requestedAt: string
-  description: string
-  priority: 'low' | 'medium' | 'high' | 'critical'
-}
-
-const DEMO_APPROVALS: ApprovalItem[] = [
-  {
-    id: '1',
-    title: 'Hiring approval: Frontend engineer',
-    category: 'personnel',
-    status: 'pending',
-    requestedBy: 'HR Petrova',
-    requestedAt: '2026-03-25T10:30:00',
-    description: 'Offer package and onboarding documents are ready for final company approval.',
-    priority: 'medium',
-  },
-  {
-    id: '2',
-    title: 'Server hardware purchase',
-    category: 'financial',
-    status: 'pending',
-    requestedBy: 'SysAdmin Kozlov',
-    requestedAt: '2026-03-24T14:15:00',
-    description: 'Request to purchase three production servers for infrastructure expansion.',
-    priority: 'high',
-  },
-  {
-    id: '3',
-    title: 'Remote work policy update',
-    category: 'policy',
-    status: 'pending',
-    requestedBy: 'CEO',
-    requestedAt: '2026-03-23T09:00:00',
-    description: 'Proposal to move the company to a 3 office / 2 remote hybrid schedule.',
-    priority: 'medium',
-  },
-  {
-    id: '4',
-    title: 'Create QA department',
-    category: 'organizational',
-    status: 'approved',
-    requestedBy: 'CEO',
-    requestedAt: '2026-03-20T11:00:00',
-    description: 'Separate quality assurance into an independent department with its own lead.',
-    priority: 'low',
-  },
-  {
-    id: '5',
-    title: 'Employee offboarding escalation',
-    category: 'personnel',
-    status: 'rejected',
-    requestedBy: 'Team Lead Volkov',
-    requestedAt: '2026-03-19T16:30:00',
-    description: 'Offboarding request requires additional legal review before it can proceed.',
-    priority: 'high',
-  },
-]
-
-function getCategoryLabels(t: TFunction): Record<ApprovalCategory, string> {
-  return {
-    all: t('approvals.all'),
-    personnel: t('approvals.personnel'),
-    financial: t('approvals.financial'),
-    organizational: t('approvals.organizational'),
-    policy: t('approvals.policy'),
-  }
-}
-
-function getStatusLabels(t: TFunction): Record<ApprovalStatus, string> {
-  return {
-    pending: t('approvals.pending'),
-    approved: t('approvals.approved'),
-    rejected: t('approvals.rejected'),
-    escalated: t('approvals.escalated'),
-  }
-}
-
-const statusTone: Record<ApprovalStatus, string> = {
-  pending: 'bg-amber-500/10 text-amber-600',
-  approved: 'bg-emerald-500/10 text-emerald-600',
-  rejected: 'bg-red-500/10 text-red-600',
-  escalated: 'bg-orange-500/10 text-orange-600',
+const ACTION_LABELS: Record<string, string> = {
+  hire: 'Приём на работу',
+  fire: 'Увольнение',
+  move_department: 'Перемещение по отделам',
+  change_position: 'Смена должности',
+  change_role: 'Смена роли',
 }
 
 export default function CompanyApprovalsPage() {
   const { t } = useTranslation()
-  const activeOrgId = useOrgStore((s) => s.activeOrgId)
-  const org = useOrgStore((s) => s.activeOrg())
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<ApprovalStatus | 'all'>('all')
-  const [categoryFilter, setCategoryFilter] = useState<ApprovalCategory>('all')
+  const { activeOrgId, activeOrg } = useOrgStore()
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const activeRole = useOrgStore((s) => s.activeOrgRole())
 
-  const categoryLabels = useMemo(() => getCategoryLabels(t), [t])
-  const statusLabels = useMemo(() => getStatusLabels(t), [t])
+  const [approvals, setApprovals] = useState<Approval[]>([])
+  const [loading, setLoading] = useState(true)
+  const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [selectedApproval, setSelectedApproval] = useState<Approval | null>(null)
 
-  const filtered = useMemo(
-    () =>
-      DEMO_APPROVALS.filter((item) => {
-        if (statusFilter !== 'all' && item.status !== statusFilter) return false
-        if (categoryFilter !== 'all' && item.category !== categoryFilter) return false
+  const canApprove = activeRole === 'ceo' || activeRole === 'founder' || isSuperAdmin
 
-        const query = search.trim().toLowerCase()
-        if (!query) return true
+  const loadApprovals = useCallback(async () => {
+    if (!activeOrgId) return
+    setLoading(true)
+    try {
+      const { data } = await listApprovals(activeOrgId)
+      setApprovals(data)
+    } catch {
+      toast.error(t('approval.loadError', 'Не удалось загрузить согласования'))
+    } finally {
+      setLoading(false)
+    }
+  }, [activeOrgId, t])
 
-        return (
-          item.title.toLowerCase().includes(query) ||
-          item.requestedBy.toLowerCase().includes(query) ||
-          item.description.toLowerCase().includes(query)
-        )
-      }),
-    [categoryFilter, search, statusFilter],
+  useEffect(() => {
+    void loadApprovals()
+  }, [loadApprovals])
+
+  const filteredApprovals = useMemo(
+    () => statusFilter === 'all' ? approvals : approvals.filter((a) => a.status === statusFilter),
+    [approvals, statusFilter],
   )
 
-  const columns = useMemo<ColumnDef<ApprovalItem>[]>(
-    () => [
-      {
-        accessorKey: 'title',
-        header: t('approvals.approvalItem'),
-        cell: ({ row }) => (
-          <div className="space-y-1">
-            <p className="font-medium text-foreground">{row.original.title}</p>
-            <p className="line-clamp-2 text-xs text-muted-foreground">{row.original.description}</p>
-          </div>
-        ),
-      },
-      {
-        id: 'owner',
-        header: t('approvals.requestedBy'),
-        cell: ({ row }) => (
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm text-foreground">
-              <User className="h-3.5 w-3.5 text-muted-foreground" />
-              {row.original.requestedBy}
-            </div>
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5" />
-              {new Date(row.original.requestedAt).toLocaleString()}
-            </div>
-          </div>
-        ),
-      },
-      {
-        accessorKey: 'category',
-        header: t('approvals.category'),
-        cell: ({ row }) => (
-          <span className="rounded-md bg-muted px-2 py-1 text-xs font-medium text-muted-foreground">
-            {categoryLabels[row.original.category]}
-          </span>
-        ),
-      },
-      {
-        accessorKey: 'status',
-        header: t('approvals.status'),
-        cell: ({ row }) => (
-          <span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium ${statusTone[row.original.status]}`}>
-            {statusLabels[row.original.status]}
-          </span>
-        ),
-      },
-    ],
-    [t, categoryLabels, statusLabels],
-  )
+  const pendingCount = approvals.filter((a) => a.status === 'pending').length
+  const approvedCount = approvals.filter((a) => a.status === 'approved').length
+  const rejectedCount = approvals.filter((a) => a.status === 'rejected').length
+
+  async function handleApprove(comment?: string) {
+    if (!activeOrgId || !selectedApproval) return
+    await approveApproval(activeOrgId, selectedApproval.id, comment)
+    toast.success(t('approval.approvedMsg', 'Действие одобрено'))
+    await loadApprovals()
+  }
+
+  async function handleReject(comment: string) {
+    if (!activeOrgId || !selectedApproval) return
+    await rejectApproval(activeOrgId, selectedApproval.id, comment)
+    toast.success(t('approval.rejectedMsg', 'Действие отклонено'))
+    await loadApprovals()
+  }
 
   if (!activeOrgId) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <Building2 className="mb-4 h-12 w-12 text-muted-foreground/20" />
         <h2 className="mb-2 text-lg font-semibold text-foreground">{t('company.noOrgSelected')}</h2>
+        <p className="text-sm text-muted-foreground">{t('company.selectOrgHint')}</p>
       </div>
     )
   }
 
-  const pending = DEMO_APPROVALS.filter((item) => item.status === 'pending').length
-  const approved = DEMO_APPROVALS.filter((item) => item.status === 'approved').length
-  const rejected = DEMO_APPROVALS.filter((item) => item.status === 'rejected').length
-  const escalated = DEMO_APPROVALS.filter((item) => item.status === 'escalated').length
-
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('nav.approvals')}
-        description={t('approvals.description')}
-        eyebrow={t('approvals.eyebrow')}
+        title={t('nav.approvals', 'Согласования')}
+        description={t('approvals.description', 'Действия HR и Admin, требующие подтверждения CEO или Основателя.')}
+        eyebrow={t('approvals.eyebrow', 'Workflow подтверждений')}
         breadcrumbs={[
-          { label: org?.orgName ?? t('shell.company'), to: '/company' },
-          { label: t('nav.approvals') },
+          { label: activeOrg()?.orgName ?? t('shell.company'), to: '/company' },
+          { label: t('nav.approvals', 'Согласования') },
         ]}
         badge={
           <span className="inline-flex items-center rounded-md border border-border bg-card px-2 py-1 text-xs font-medium text-muted-foreground">
-            {t('approvals.pendingCount', { count: pending })}
+            {t('approvals.pendingCount', { count: pendingCount, defaultValue: `${pendingCount} ожидают` })}
           </span>
         }
         actions={
           <Button variant="outline">
             <MessageSquare className="mr-1.5 h-4 w-4" />
-            {t('approvals.approvalPolicy')}
+            {t('approvals.approvalPolicy', 'Политика согласований')}
           </Button>
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={Clock} label={t('approvals.pending')} value={pending} />
-        <StatCard icon={CheckCircle2} label={t('approvals.approved')} value={approved} />
-        <StatCard icon={XCircle} label={t('approvals.rejected')} value={rejected} />
-        <StatCard icon={AlertTriangle} label={t('approvals.escalated')} value={escalated} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard icon={Clock} label={t('approvals.pending', 'Ожидают')} value={pendingCount} />
+        <StatCard icon={CheckCircle2} label={t('approvals.approved', 'Одобрено')} value={approvedCount} />
+        <StatCard icon={XCircle} label={t('approvals.rejected', 'Отклонено')} value={rejectedCount} />
       </div>
 
       <div className="flex flex-wrap gap-2">
-        <FilterChip active={categoryFilter === 'all'} onClick={() => setCategoryFilter('all')}>{t('approvals.all')}</FilterChip>
-        {(Object.entries(categoryLabels) as [ApprovalCategory, string][])
-          .filter(([key]) => key !== 'all')
-          .map(([key, label]) => (
-            <FilterChip key={key} active={categoryFilter === key} onClick={() => setCategoryFilter(key)}>
-              {label}
+        {(['all', 'pending', 'approved', 'rejected'] as const).map((s) => {
+          const count = s === 'all' ? approvals.length : s === 'pending' ? pendingCount : s === 'approved' ? approvedCount : rejectedCount
+          const label = s === 'all' ? t('companyPeople.all', 'Все') : s === 'pending' ? t('approval.statusPending', 'Ожидает') : s === 'approved' ? t('approval.statusApproved', 'Одобрено') : t('approval.statusRejected', 'Отклонено')
+          return (
+            <FilterChip key={s} active={statusFilter === s} onClick={() => setStatusFilter(s)}>
+              {label} ({count})
             </FilterChip>
-          ))}
+          )
+        })}
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-4">
-        {DEMO_APPROVALS.length === 0 ? (
-          <EmptyState
-            icon={ClipboardCheck}
-            title={t('approvals.emptyTitle')}
-            description={t('approvals.emptyDescription')}
-          />
+      <div className="rounded-2xl border border-border bg-card">
+        {loading ? (
+          <div className="flex items-center justify-center py-12">
+            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : filteredApprovals.length === 0 ? (
+          <div className="py-12">
+            <EmptyState
+              icon={ClipboardCheck}
+              title={t('approvals.emptyTitle', 'Нет согласований')}
+              description={t('approvals.emptyDescription', 'Когда HR или Admin отправят запрос на действие, он появится здесь.')}
+            />
+          </div>
         ) : (
-          <DataTable
-            columns={columns}
-            data={filtered}
-            searchable
-            globalFilter={search}
-            onGlobalFilterChange={setSearch}
-            searchPlaceholder={t('approvals.searchPlaceholder')}
-            emptyIcon={ClipboardCheck}
-            emptyTitle={t('approvals.noMatch')}
-            emptyDescription={t('approvals.noMatchDesc')}
-          />
+          <div className="divide-y divide-border">
+            {filteredApprovals.map((approval) => (
+              <div
+                key={approval.id}
+                className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-accent/50"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p className="text-sm font-medium text-foreground">
+                      {ACTION_LABELS[approval.action_type] || approval.action_type}
+                    </p>
+                    <ApprovalStatusBadge status={approval.status} />
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t('approval.approverRoleLabel', 'Утверждает')}: {approval.approver_role === 'ceo' ? 'CEO' : 'Founder'}
+                    {' · '}
+                    {new Date(approval.created_at).toLocaleDateString()}
+                  </p>
+                  {approval.comment && (
+                    <p className="mt-1 text-xs text-muted-foreground italic">
+                      {approval.comment}
+                    </p>
+                  )}
+                </div>
+
+                {canApprove && approval.status === 'pending' && (
+                  <button
+                    onClick={() => setSelectedApproval(approval)}
+                    className="shrink-0 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                  >
+                    {t('approval.review', 'Рассмотреть')}
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         )}
       </div>
+
+      {selectedApproval && (
+        <ApprovalModal
+          open={!!selectedApproval}
+          onClose={() => setSelectedApproval(null)}
+          title={t('approval.reviewTitle', 'Рассмотрение заявки')}
+          description={t('approval.reviewDesc', 'Одобрите или отклоните запрос сотрудника.')}
+          actionType={ACTION_LABELS[selectedApproval.action_type] || selectedApproval.action_type}
+          onApprove={handleApprove}
+          onReject={handleReject}
+        />
+      )}
     </div>
   )
 }
@@ -284,8 +218,10 @@ function FilterChip({
     <button
       onClick={onClick}
       className={[
-        'rounded-lg px-3 py-2 text-xs font-medium transition-colors',
-        active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground',
+        'rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
+        active
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground',
       ].join(' ')}
     >
       {children}

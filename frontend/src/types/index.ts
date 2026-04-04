@@ -235,7 +235,7 @@ export interface VacancyAnalytics {
 }
 
 export type OrgRole =
-  | 'super_ceo'
+  | 'founder'
   | 'ceo'
   | 'superadmin'
   | 'hr'
@@ -243,10 +243,10 @@ export type OrgRole =
   | 'hiring_manager'
   | 'accountant'
   | 'sysadmin'
+  | 'admin'
   | 'team_lead'
   | 'project_manager'
   | 'developer'
-  | 'founder'
   | 'member'
 
 // ── Shell / Context system ──
@@ -267,7 +267,7 @@ export interface AppContext {
 
 /** Maps roles to their primary (default) shell */
 export const ROLE_DEFAULT_SHELL: Record<OrgRole, ShellType> = {
-  super_ceo: 'platform',
+  founder: 'company',
   superadmin: 'platform',
   sysadmin: 'company',
   ceo: 'company',
@@ -275,7 +275,7 @@ export const ROLE_DEFAULT_SHELL: Record<OrgRole, ShellType> = {
   recruiter: 'company',
   hiring_manager: 'company',
   accountant: 'company',
-  founder: 'company',
+  admin: 'company',
   team_lead: 'company',
   project_manager: 'company',
   developer: 'company',
@@ -284,7 +284,7 @@ export const ROLE_DEFAULT_SHELL: Record<OrgRole, ShellType> = {
 
 /** Which shells each role is allowed to access */
 export const ROLE_ALLOWED_SHELLS: Record<OrgRole, ShellType[]> = {
-  super_ceo: ['platform', 'company', 'department'],
+  founder: ['company', 'department'],
   superadmin: ['platform', 'company', 'department'],
   sysadmin: ['company', 'department'],
   ceo: ['company', 'department'],
@@ -292,7 +292,7 @@ export const ROLE_ALLOWED_SHELLS: Record<OrgRole, ShellType[]> = {
   recruiter: ['company'],
   hiring_manager: ['company', 'department'],
   accountant: ['company'],
-  founder: ['company'],
+  admin: ['company', 'department'],
   team_lead: ['company', 'department'],
   project_manager: ['company', 'department'],
   developer: ['company', 'department'],
@@ -301,7 +301,7 @@ export const ROLE_ALLOWED_SHELLS: Record<OrgRole, ShellType[]> = {
 
 /** Human-readable role labels (actual roles, not legacy labels) */
 export const ROLE_LABELS: Record<OrgRole, string> = {
-  super_ceo: 'Super CEO',
+  founder: 'Founder',
   ceo: 'CEO',
   superadmin: 'Super Admin',
   hr: 'HR',
@@ -309,16 +309,16 @@ export const ROLE_LABELS: Record<OrgRole, string> = {
   hiring_manager: 'Hiring Manager',
   accountant: 'Accountant',
   sysadmin: 'System Admin',
+  admin: 'Admin',
   team_lead: 'Team Lead',
   project_manager: 'Projects Manager',
   developer: 'Developer',
-  founder: 'Founder',
   member: 'Member',
 }
 
 /** Color classes for role badges */
 export const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
-  super_ceo: 'bg-red-500/10 text-red-600',
+  founder: 'bg-red-500/10 text-red-600',
   ceo: 'bg-red-500/10 text-red-600',
   superadmin: 'bg-blue-500/10 text-blue-600',
   hr: 'bg-emerald-500/10 text-emerald-600',
@@ -326,10 +326,10 @@ export const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
   hiring_manager: 'bg-orange-500/10 text-orange-600',
   accountant: 'bg-sky-500/10 text-sky-600',
   sysadmin: 'bg-blue-500/10 text-blue-600',
+  admin: 'bg-blue-500/10 text-blue-600',
   team_lead: 'bg-amber-500/10 text-amber-600',
   project_manager: 'bg-amber-500/10 text-amber-600',
   developer: 'bg-violet-500/10 text-violet-600',
-  founder: 'bg-amber-500/10 text-amber-600',
   member: 'bg-gray-500/10 text-gray-600',
 }
 

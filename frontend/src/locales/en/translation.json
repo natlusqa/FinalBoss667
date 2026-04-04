@@ -111,6 +111,7 @@
     "activity": "Activity",
     "rolesPermissions": "Roles & Permissions",
     "approvals": "Approvals",
+    "roleManagement": "Roles & Permissions",
     "policies": "Policies",
     "documents": "Documents",
     "joinRequests": "Join Requests",

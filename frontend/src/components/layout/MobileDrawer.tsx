@@ -27,6 +27,7 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
   const toggleTheme = useUiStore((s) => s.toggleTheme)
   const isDark = theme === 'dark'
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const platformRole = useAuthStore((s) => s.platformRole)
   const fullName = useAuthStore((s) => s.fullName)
   const email = useAuthStore((s) => s.email)
   const avatarUrl = useAuthStore((s) => s.avatarUrl)
@@ -40,7 +41,7 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
   const currentShell = shell ?? 'company'
 
   const rawNav = getNavForShell(currentShell)
-  const filteredNav = filterNavByRole(rawNav, orgRole, isSuperAdmin)
+  const filteredNav = filterNavByRole(rawNav, orgRole, isSuperAdmin, platformRole)
   const navSections = filteredNav.map((section) => ({
     ...section,
     items: section.items.map((item) => ({

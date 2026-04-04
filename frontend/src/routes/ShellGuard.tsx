@@ -16,6 +16,7 @@ interface ShellGuardProps {
  */
 export function ShellGuard({ shell }: ShellGuardProps) {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const platformRole = useAuthStore((s) => s.platformRole)
   const { activeOrgId, activeOrg } = useOrgStore()
   const canAccessShell = useContextStore((s) => s.canAccessShell)
   const navigate = useNavigate()
@@ -23,7 +24,9 @@ export function ShellGuard({ shell }: ShellGuardProps) {
   const current = activeOrg()
   const role = current?.role ?? null
 
-  const hasAccess = canAccessShell(role, isSuperAdmin, shell)
+  // Platform shell is accessible to any user with a platform role
+  const hasPlatformAccess = shell === 'platform' && (isSuperAdmin || !!platformRole)
+  const hasAccess = hasPlatformAccess || canAccessShell(role, isSuperAdmin, shell)
 
   // Company and department shells require an active org
   if ((shell === 'company' || shell === 'department') && !activeOrgId) {

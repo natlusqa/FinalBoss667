@@ -3,6 +3,8 @@ import { persist } from 'zustand/middleware'
 
 type StorageType = 'local' | 'session'
 
+export type PlatformRole = 'superadmin' | 'tech_support' | 'moderator' | 'accounting' | 'marketing'
+
 interface AuthState {
   token: string | null
   refreshToken: string | null
@@ -12,6 +14,7 @@ interface AuthState {
   email: string | null
   avatarUrl: string | null
   isSuperAdmin: boolean
+  platformRole: PlatformRole | null
   isAuthenticated: boolean
   setAuth: (
     token: string,
@@ -23,6 +26,7 @@ interface AuthState {
       patronymic?: string
       is_superadmin?: boolean
       avatar_url?: string | null
+      platform_role?: string | null
     },
     storage?: StorageType,
   ) => void
@@ -41,6 +45,7 @@ export const useAuthStore = create<AuthState>()(
       email: null,
       avatarUrl: null,
       isSuperAdmin: false,
+      platformRole: null,
       isAuthenticated: false,
 
       setAuth: (token, refreshToken, user, storage?: StorageType) => {
@@ -59,6 +64,7 @@ export const useAuthStore = create<AuthState>()(
           patronymic: user.patronymic ?? null,
           avatarUrl: user.avatar_url ?? null,
           isSuperAdmin: user.is_superadmin ?? false,
+          platformRole: (user.platform_role as PlatformRole) ?? null,
           isAuthenticated: true,
         })
       },
@@ -76,6 +82,7 @@ export const useAuthStore = create<AuthState>()(
           email: null,
           avatarUrl: null,
           isSuperAdmin: false,
+          platformRole: null,
           isAuthenticated: false,
         })
       },

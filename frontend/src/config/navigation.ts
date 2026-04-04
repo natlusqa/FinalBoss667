@@ -1,4 +1,5 @@
 import type { ShellType, OrgRole } from '@/types'
+import type { PlatformRole } from '@/stores/authStore'
 import {
   Building2,
   Users, FolderKanban, Files,
@@ -8,6 +9,7 @@ import {
   CreditCard,
   LifeBuoy, CheckSquare,
   Shield, ClipboardCheck,
+  Megaphone, HeadphonesIcon, Scale, DollarSign,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -19,6 +21,8 @@ export interface NavItem {
   roles?: OrgRole[]
   /** Whether this item requires platform-level isSuperAdmin */
   requiresSuperAdmin?: boolean
+  /** Platform roles that can see this item */
+  platformRoles?: PlatformRole[]
   /** Badge type for visual indicators */
   badge?: 'emergency' | 'governance' | 'count'
 }
@@ -61,9 +65,18 @@ export const platformNav: NavSection[] = [
   {
     labelKey: 'nav.sections.overview',
     items: [
-      { to: '/platform', labelKey: 'nav.platformOverview', icon: LayoutDashboard, requiresSuperAdmin: true },
-      { to: '/platform/companies', labelKey: 'nav.companies', icon: Building2, requiresSuperAdmin: true },
-      { to: '/platform/users', labelKey: 'nav.platformUsers', icon: Users, requiresSuperAdmin: true },
+      { to: '/platform', labelKey: 'nav.platformOverview', icon: LayoutDashboard },
+      { to: '/platform/companies', labelKey: 'nav.companies', icon: Building2, platformRoles: ['superadmin', 'moderator'] },
+      { to: '/platform/users', labelKey: 'nav.platformUsers', icon: Users, platformRoles: ['superadmin', 'tech_support'] },
+    ],
+  },
+  {
+    labelKey: 'nav.sections.management',
+    items: [
+      { to: '/platform/moderation', labelKey: 'nav.moderation', icon: Scale, platformRoles: ['superadmin', 'moderator'] },
+      { to: '/platform/support', labelKey: 'nav.techSupport', icon: HeadphonesIcon, platformRoles: ['superadmin', 'tech_support'] },
+      { to: '/platform/billing', labelKey: 'nav.billing', icon: DollarSign, platformRoles: ['superadmin', 'accounting'] },
+      { to: '/platform/marketing', labelKey: 'nav.marketing', icon: Megaphone, platformRoles: ['superadmin', 'marketing'] },
     ],
   },
 ]
@@ -101,12 +114,19 @@ export function filterNavByRole(
   sections: NavSection[],
   role: OrgRole | null,
   isSuperAdmin: boolean,
+  platformRole?: PlatformRole | null,
 ): NavSection[] {
   return sections
     .map((section) => ({
       ...section,
       items: section.items.filter((item) => {
         if (item.requiresSuperAdmin && !isSuperAdmin) return false
+        // Platform role filtering
+        if (item.platformRoles && item.platformRoles.length > 0) {
+          if (isSuperAdmin) return true
+          if (!platformRole) return false
+          return item.platformRoles.includes(platformRole)
+        }
         if (!item.roles || item.roles.length === 0) return true
         if (isSuperAdmin) return true
         if (!role) return false

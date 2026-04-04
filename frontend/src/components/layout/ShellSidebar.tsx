@@ -25,6 +25,7 @@ export function ShellSidebar() {
   const setSidebarCollapsed = useUiStore((s) => s.setSidebarCollapsed)
   const isDark = theme === 'dark'
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const platformRole = useAuthStore((s) => s.platformRole)
   const fullName = useAuthStore((s) => s.fullName)
   const email = useAuthStore((s) => s.email)
   const avatarUrl = useAuthStore((s) => s.avatarUrl)
@@ -40,7 +41,7 @@ export function ShellSidebar() {
 
   // Get navigation for current shell, filtered by role
   const rawNav = getNavForShell(currentShell)
-  const filteredNav = filterNavByRole(rawNav, orgRole, isSuperAdmin)
+  const filteredNav = filterNavByRole(rawNav, orgRole, isSuperAdmin, platformRole)
 
   // Replace :id placeholders with actual project id; if no project selected, link to project selector
   const navSections = filteredNav.map((section) => ({

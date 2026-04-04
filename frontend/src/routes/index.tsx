@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, Navigate, useParams } from 'react-router'
 import { ProtectedRoute } from './ProtectedRoute'
 import { ShellGuard } from './ShellGuard'
+import { PlatformRoleGuard } from './PlatformRoleGuard'
 import { RouteErrorElement } from './RouteErrorElement'
 
 // ── Auth pages ──
@@ -51,6 +52,10 @@ const ProjectMembersPage = lazy(() => import('@/pages/project/ProjectMembersPage
 const PlatformDashboard = lazy(() => import('@/pages/platform/PlatformDashboard'))
 const PlatformCompaniesPage = lazy(() => import('@/pages/superadmin/CompaniesPage'))
 const PlatformUsersPage = lazy(() => import('@/pages/platform/PlatformUsersPage'))
+const PlatformModerationPage = lazy(() => import('@/pages/platform/PlatformModerationPage'))
+const PlatformSupportPage = lazy(() => import('@/pages/platform/PlatformSupportPage'))
+const PlatformBillingPage = lazy(() => import('@/pages/platform/PlatformBillingPage'))
+const PlatformMarketingPage = lazy(() => import('@/pages/platform/PlatformMarketingPage'))
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   return (
@@ -173,8 +178,33 @@ export const router = createBrowserRouter([
         element: <ShellGuard shell="platform" />,
         children: [
           { path: '/platform', element: <W><PlatformDashboard /></W> },
-          { path: '/platform/companies', element: <W><PlatformCompaniesPage /></W> },
-          { path: '/platform/users', element: <W><PlatformUsersPage /></W> },
+          // Role-guarded platform pages
+          {
+            element: <PlatformRoleGuard allowedRoles={['superadmin', 'moderator']} />,
+            children: [
+              { path: '/platform/companies', element: <W><PlatformCompaniesPage /></W> },
+              { path: '/platform/moderation', element: <W><PlatformModerationPage /></W> },
+            ],
+          },
+          {
+            element: <PlatformRoleGuard allowedRoles={['superadmin', 'tech_support']} />,
+            children: [
+              { path: '/platform/users', element: <W><PlatformUsersPage /></W> },
+              { path: '/platform/support', element: <W><PlatformSupportPage /></W> },
+            ],
+          },
+          {
+            element: <PlatformRoleGuard allowedRoles={['superadmin', 'accounting']} />,
+            children: [
+              { path: '/platform/billing', element: <W><PlatformBillingPage /></W> },
+            ],
+          },
+          {
+            element: <PlatformRoleGuard allowedRoles={['superadmin', 'marketing']} />,
+            children: [
+              { path: '/platform/marketing', element: <W><PlatformMarketingPage /></W> },
+            ],
+          },
         ],
       },
 

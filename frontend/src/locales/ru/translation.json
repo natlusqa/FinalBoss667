@@ -908,7 +908,10 @@
     "hr": "HR Панель",
     "admin": "Админ",
     "projects": "Отделы",
-    "leaveAbsence": "Отпуска"
+    "leaveAbsence": "Отпуска",
+    "moderation": "Модерация",
+    "billing": "Биллинг",
+    "marketing": "Маркетинг"
   },
   "platform": {
     "platformConsole": "Консоль платформы",

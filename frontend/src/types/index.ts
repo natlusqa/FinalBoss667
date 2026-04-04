@@ -11,6 +11,7 @@ export interface User {
   avatar_url?: string
   socials_json?: string
   is_superadmin?: boolean
+  platform_role?: string | null
   totp_enabled?: boolean
   position?: string
   experience_years?: number

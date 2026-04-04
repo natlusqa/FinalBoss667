@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.auth import router as auth_router
 from app.api.routes.users import router as users_router
+from app.api.routes.orgs import router as orgs_router
 from app.api.routes.roles import router as roles_router
 from app.api.routes.approvals import router as approvals_router
 from app.utils.audit import audit_access_attempt
@@ -57,6 +58,7 @@ async def access_logging_middleware(request: Request, call_next):
 # Register routers
 app.include_router(auth_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
+app.include_router(orgs_router, prefix="/api/v1")
 app.include_router(roles_router, prefix="/api/v1")
 app.include_router(approvals_router, prefix="/api/v1")
 

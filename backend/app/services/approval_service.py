@@ -138,16 +138,16 @@ async def execute_approved_action(
             )
 
     elif action_type == "move_department":
-        # Update department in user payload/metadata
+        # Update department in user metadata.
         new_department = payload.get("department")
         if target_user_id and new_department:
             stmt = select(User).where(User.id == target_user_id)
             result = await db.execute(stmt)
             user = result.scalar_one_or_none()
             if user:
-                current_skills = user.skills or {}
-                current_skills["department"] = new_department
-                user.skills = current_skills
+                existing_meta = user.skills if isinstance(user.skills, dict) else {}
+                existing_meta["department"] = new_department
+                user.skills = existing_meta
                 await db.flush()
             audit_log(
                 "action_executed_move_department",
@@ -180,7 +180,7 @@ async def execute_approved_action(
 
     elif action_type == "change_role":
         new_role = payload.get("role")
-        if target_user_id and new_role:
+        if target_user_id and new_role and new_role != OrgRole.FOUNDER.value:
             await _assign_role_to_user(db, target_user_id, org_id, new_role, approval.approver_id)
             audit_log(
                 "action_executed_change_role",

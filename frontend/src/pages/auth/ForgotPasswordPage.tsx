@@ -1,9 +1,21 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { MessageCircle } from 'lucide-react'
+import { Mail, ArrowLeft, CheckCircle2 } from 'lucide-react'
 import { forgotPassword } from '@/api/auth'
 import { toast } from 'sonner'
+
+/* ── Logo Mark ── */
+function LogoMark() {
+  return (
+    <svg width="28" height="16" viewBox="0 0 28 16" fill="none">
+      <path
+        d="M1.04356 6.35771L13.6437 0.666504L13.2006 3.16498L3.01927 7.80327L13.2006 12.4416L13.6437 14.94L1.04356 9.24883L0.333374 7.80327L1.04356 6.35771ZM14.3994 3.16498L14.8425 0.666504L27.4426 6.35771L28.1528 7.80327L27.4426 9.24883L14.8425 14.94L14.3994 12.4416L24.5807 7.80327L14.3994 3.16498Z"
+        fill="currentColor"
+      />
+    </svg>
+  )
+}
 
 export default function ForgotPasswordPage() {
   const { t } = useTranslation()
@@ -25,54 +37,105 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <div className="hidden lg:flex lg:w-[45%] items-center justify-center bg-primary">
-        <div className="text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 mb-6">
-            <MessageCircle className="h-8 w-8 text-white" />
-          </div>
-          <h2 className="text-4xl font-bold text-white">ProjectsControl</h2>
-          <p className="mt-2 text-white/60 text-lg">{t('auth.resetPassword')}</p>
-        </div>
+    <div className="auth-scene relative flex min-h-screen items-center justify-center overflow-hidden">
+      {/* Background */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="auth-blob auth-blob-1" />
+        <div className="auth-blob auth-blob-2" />
+        <div className="auth-blob auth-blob-3" />
       </div>
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage: 'linear-gradient(rgba(255,255,255,0.012) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.012) 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+        }}
+      />
 
-      <div className="flex flex-1 items-center justify-center px-6 sm:px-12">
-        <div className="w-full max-w-[400px]">
-          <div className="mb-8">
-            <h1 className="text-2xl font-bold text-foreground">{t('auth.forgotPassword')}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{t('auth.forgotPasswordSubtitle')}</p>
+      <div className="relative z-10 w-full max-w-[420px] px-6">
+        {/* Logo */}
+        <div className="mb-8 flex items-center justify-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary shadow-lg shadow-primary/25">
+            <LogoMark />
           </div>
+          <span className="text-[15px] font-semibold text-white tracking-tight">Bloom OS</span>
+        </div>
 
+        <div className="auth-form-card animate-fade-in-up">
           {sent ? (
-            <div className="rounded-lg border border-border bg-card p-6 text-center">
-              <p className="text-sm text-foreground">{t('auth.resetLinkSent')}</p>
-              <Link to="/login" className="mt-4 inline-block text-sm font-medium text-primary hover:underline">
-                {t('auth.backToLogin')}
+            /* ═══ Success State ═══ */
+            <div className="text-center py-4">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/10 mb-5">
+                <CheckCircle2 className="h-7 w-7 text-success" />
+              </div>
+              <h2 className="text-xl font-bold text-white mb-2">{t('auth.resetLinkSent', 'Check your email')}</h2>
+              <p className="text-[13px] text-white/35 mb-6 max-w-xs mx-auto leading-relaxed">
+                We've sent a password reset link to <span className="text-white/60 font-medium">{email}</span>
+              </p>
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 text-[13px] font-semibold text-white transition-all hover:bg-primary-hover"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {t('auth.backToLogin', 'Back to login')}
               </Link>
             </div>
           ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-foreground mb-1.5">{t('auth.email')}</label>
-                <input
-                  type="email"
-                  placeholder={t('auth.emailPlaceholder')}
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
-                />
+            /* ═══ Form State ═══ */
+            <>
+              <div className="mb-6 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 mb-4">
+                  <Mail className="h-6 w-6 text-primary" />
+                </div>
+                <h2 className="text-xl font-bold text-white">{t('auth.forgotPassword', 'Forgot password?')}</h2>
+                <p className="mt-1.5 text-[13px] text-white/30">
+                  {t('auth.forgotPasswordSubtitle', "Enter your email and we'll send a reset link")}
+                </p>
               </div>
-              <button type="submit" disabled={loading}
-                className="w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
-                {loading ? t('common.loading') : t('auth.sendResetLink')}
-              </button>
-            </form>
-          )}
 
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            <Link to="/login" className="font-medium text-primary hover:underline">{t('auth.backToLogin')}</Link>
-          </p>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-medium text-white/40">
+                    {t('auth.email', 'Email address')}
+                  </label>
+                  <input
+                    type="email"
+                    placeholder={t('auth.emailPlaceholder', 'you@company.com')}
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="auth-input"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="auth-submit-btn w-full"
+                >
+                  {loading ? (
+                    <svg className="mr-2 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                  ) : (
+                    <Mail className="mr-2 h-4 w-4" />
+                  )}
+                  {loading ? t('common.loading', 'Sending...') : t('auth.sendResetLink', 'Send Reset Link')}
+                </button>
+              </form>
+
+              <div className="mt-6 text-center">
+                <Link
+                  to="/login"
+                  className="inline-flex items-center gap-1.5 text-[12px] font-medium text-white/30 transition-colors hover:text-white/60"
+                >
+                  <ArrowLeft className="h-3 w-3" />
+                  {t('auth.backToLogin', 'Back to login')}
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

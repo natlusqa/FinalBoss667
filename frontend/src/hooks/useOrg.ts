@@ -66,7 +66,10 @@ export function useCreateOrg() {
 export function useJoinOrg() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (code: string) => joinOrg(code),
+    mutationFn: (payload: string | { code: string; comment?: string }) => {
+      if (typeof payload === 'string') return joinOrg(payload)
+      return joinOrg(payload.code, payload.comment)
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.org.myOrgs() })
     },
@@ -87,7 +90,8 @@ export function useApproveJoinRequest(orgId: string) {
 export function useRejectJoinRequest(orgId: string) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (requestId: string) => rejectJoinRequest(orgId, requestId),
+    mutationFn: ({ requestId, reason }: { requestId: string; reason?: string }) =>
+      rejectJoinRequest(orgId, requestId, reason),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: queryKeys.org.joinRequests(orgId) })
     },

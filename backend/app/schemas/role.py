@@ -53,6 +53,11 @@ class ApprovalResponse(BaseModel):
     comment: str | None
     created_at: datetime
     resolved_at: datetime | None
+    # Enriched fields (set by the API layer, not from DB)
+    target_user_name: str | None = None
+    target_user_email: str | None = None
+    requester_name: str | None = None
+    requester_email: str | None = None
 
     model_config = {"from_attributes": True}
 

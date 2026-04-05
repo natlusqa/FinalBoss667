@@ -41,21 +41,22 @@ export default function JoinRequestsPage() {
     if (!orgId) return
     try {
       await approveJoinRequest(orgId, id)
-      toast.success(`${t('admin.approve')} OK`)
+      toast.success(t('admin.approveSuccess', 'Заявка одобрена'))
       void load()
     } catch {
-      toast.error(`${t('admin.approve')} error`)
+      toast.error(t('admin.approveError', 'Не удалось одобрить заявку'))
     }
   }
 
   async function handleReject(id: string) {
     if (!orgId) return
+    const reason = window.prompt(t('admin.rejectReasonPrompt', 'Причина отклонения (необязательно):')) ?? undefined
     try {
-      await rejectJoinRequest(orgId, id)
-      toast.success(`${t('admin.reject')} OK`)
+      await rejectJoinRequest(orgId, id, reason?.trim() || undefined)
+      toast.success(t('admin.rejectSuccess', 'Заявка отклонена'))
       void load()
     } catch {
-      toast.error(`${t('admin.reject')} error`)
+      toast.error(t('admin.rejectError', 'Не удалось отклонить заявку'))
     }
   }
 
@@ -67,14 +68,25 @@ export default function JoinRequestsPage() {
         cell: ({ row }) => (
           <div className="space-y-1">
             <p className="font-mono text-xs text-foreground">{row.original.id}</p>
-            <p className="text-xs text-muted-foreground">User ID: {row.original.user_id}</p>
+            <p className="text-xs text-muted-foreground">
+              {row.original.user_email ?? row.original.user_id}
+            </p>
           </div>
         ),
       },
       {
         accessorKey: 'user_id',
         header: 'Applicant',
-        cell: ({ row }) => <span className="font-mono text-xs text-muted-foreground">{row.original.user_id}</span>,
+        cell: ({ row }) => (
+          <div className="space-y-0.5">
+            <p className="text-sm font-medium text-foreground">
+              {row.original.user_full_name || t('admin.unknownUser', 'Пользователь')}
+            </p>
+            <p className="font-mono text-xs text-muted-foreground">
+              {row.original.user_email ?? row.original.user_id}
+            </p>
+          </div>
+        ),
       },
       {
         accessorKey: 'status',

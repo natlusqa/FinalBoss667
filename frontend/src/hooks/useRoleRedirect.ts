@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { useOrgStore } from '@/stores/orgStore'
 import { useContextStore } from '@/stores/contextStore'
+import { useAuthStore } from '@/stores/authStore'
 import { ROLE_DEFAULT_SHELL } from '@/types'
 import type { ShellType } from '@/types'
 
@@ -22,9 +23,17 @@ export function useRoleRedirect() {
   const navigate = useNavigate()
   const { activeOrgId, activeOrg } = useOrgStore()
   const { setShell } = useContextStore()
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const platformRole = useAuthStore((s) => s.platformRole)
 
   useEffect(() => {
-    if (!activeOrgId) return // personal dashboard, no redirect
+    if (!activeOrgId) {
+      if (isSuperAdmin || platformRole) {
+        setShell('platform')
+        navigate('/platform', { replace: true })
+      }
+      return
+    }
 
     const current = activeOrg()
     if (!current) return
@@ -35,5 +44,5 @@ export function useRoleRedirect() {
 
     setShell(targetShell)
     navigate(targetRoute, { replace: true })
-  }, [activeOrg, activeOrgId, navigate, setShell])
+  }, [activeOrg, activeOrgId, isSuperAdmin, platformRole, navigate, setShell])
 }

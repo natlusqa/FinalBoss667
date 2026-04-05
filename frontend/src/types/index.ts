@@ -369,9 +369,14 @@ export interface OrgWithRole extends Org {
 export interface JoinRequest {
   id: string
   user_id: string
+  user_email?: string
+  user_full_name?: string | null
   org_id: string
   status: string
+  comment?: string | null
+  reviewed_by?: string | null
   created_at: string
+  reviewed_at?: string | null
 }
 
 export interface Project {

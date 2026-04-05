@@ -11,6 +11,7 @@ const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('@/pages/auth/ResetPasswordPage'))
 const InvitationAcceptPage = lazy(() => import('@/pages/auth/InvitationAcceptPage'))
+const BloomLandingPage = lazy(() => import('@/pages/BloomLandingPage'))
 
 // ── Personal / shared pages ──
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'))
@@ -56,6 +57,7 @@ const PlatformModerationPage = lazy(() => import('@/pages/platform/PlatformModer
 const PlatformSupportPage = lazy(() => import('@/pages/platform/PlatformSupportPage'))
 const PlatformBillingPage = lazy(() => import('@/pages/platform/PlatformBillingPage'))
 const PlatformMarketingPage = lazy(() => import('@/pages/platform/PlatformMarketingPage'))
+const PlatformAuditLogPage = lazy(() => import('@/pages/platform/PlatformAuditLogPage'))
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   return (
@@ -126,6 +128,7 @@ export const router = createBrowserRouter([
   { path: '/forgot-password', element: <W><ForgotPasswordPage /></W>, errorElement: <RouteErrorElement /> },
   { path: '/reset-password', element: <W><ResetPasswordPage /></W>, errorElement: <RouteErrorElement /> },
   { path: '/invitation/:token', element: <W><InvitationAcceptPage /></W>, errorElement: <RouteErrorElement /> },
+  { path: '/bloom', element: <W><BloomLandingPage /></W>, errorElement: <RouteErrorElement /> },
 
   // ── Protected routes ──
   {
@@ -203,6 +206,12 @@ export const router = createBrowserRouter([
             element: <PlatformRoleGuard allowedRoles={['superadmin', 'marketing']} />,
             children: [
               { path: '/platform/marketing', element: <W><PlatformMarketingPage /></W> },
+            ],
+          },
+          {
+            element: <PlatformRoleGuard allowedRoles={['superadmin']} />,
+            children: [
+              { path: '/platform/audit-log', element: <W><PlatformAuditLogPage /></W> },
             ],
           },
         ],

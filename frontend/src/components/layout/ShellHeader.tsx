@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router'
-import { Bell, Inbox, Menu, Search, Sparkles } from 'lucide-react'
+import { Bell, Inbox, Menu, Search, ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/authStore'
 import { useOrgStore } from '@/stores/orgStore'
@@ -11,10 +11,26 @@ import { ROLE_LABELS } from '@/types'
 import type { ShellType } from '@/types'
 import { AvatarImage } from '@/components/shared/AvatarImage'
 
-const SHELL_META: Record<ShellType, { labelKey: string; color: string; bgColor: string }> = {
-  platform: { labelKey: 'shell.platform', color: 'text-shell-platform', bgColor: 'bg-shell-platform/10' },
-  company: { labelKey: 'shell.company', color: 'text-shell-company', bgColor: 'bg-shell-company/10' },
-  department: { labelKey: 'shell.department', color: 'text-shell-project', bgColor: 'bg-shell-project/10' },
+/* ── Shell meta for indicator ── */
+const SHELL_META: Record<ShellType, { labelKey: string; accent: string; bg: string; dot: string }> = {
+  platform: {
+    labelKey: 'shell.platform',
+    accent: 'text-shell-platform',
+    bg: 'bg-shell-platform/10',
+    dot: 'bg-shell-platform',
+  },
+  company: {
+    labelKey: 'shell.company',
+    accent: 'text-shell-company',
+    bg: 'bg-shell-company/10',
+    dot: 'bg-shell-company',
+  },
+  department: {
+    labelKey: 'shell.department',
+    accent: 'text-shell-department',
+    bg: 'bg-shell-department/10',
+    dot: 'bg-shell-department',
+  },
 }
 
 interface ShellHeaderProps {
@@ -32,13 +48,14 @@ export function ShellHeader({ onMobileMenuToggle }: ShellHeaderProps) {
 
   const current = activeOrg()
   const currentShell = shell ?? 'company'
-  const shellMeta = SHELL_META[currentShell] ?? SHELL_META.company
+  const meta = SHELL_META[currentShell] ?? SHELL_META.company
   const role = current?.role ?? null
 
-  // Build breadcrumb
+  /* ── Breadcrumb logic ── */
   const pathParts = location.pathname.split('/').filter(Boolean)
-  const shellLabel = t(shellMeta.labelKey)
+  const shellLabel = t(meta.labelKey)
   const contextName = current?.orgName || shellLabel
+
   const segmentLabels: Record<string, string> = {
     dashboard: t('nav.dashboard'),
     company: t('shell.company'),
@@ -58,31 +75,33 @@ export function ShellHeader({ onMobileMenuToggle }: ShellHeaderProps) {
     members: t('nav.members'),
     support: t('nav.support'),
     profile: t('nav.profile'),
-    search: t('nav.search', 'Поиск'),
+    search: t('nav.search', 'Search'),
     explore: t('search.eyebrow', 'Explore'),
   }
 
-  let breadcrumb = contextName
+  let breadcrumbSegments: string[] = [contextName]
   let title = ''
 
   if (location.pathname.startsWith('/explore/companies/')) {
-    breadcrumb = t('search.title', 'Поиск')
-    title = t('search.openCompany', 'Открыть компанию')
+    breadcrumbSegments = [t('search.title', 'Search')]
+    title = t('search.openCompany', 'Company')
   } else if (location.pathname.startsWith('/explore/users/')) {
-    breadcrumb = t('search.title', 'Поиск')
-    title = t('search.openProfile', 'Открыть профиль')
+    breadcrumbSegments = [t('search.title', 'Search')]
+    title = t('search.openProfile', 'Profile')
+  } else if (location.pathname === '/search') {
+    breadcrumbSegments = []
+    title = t('search.title', 'Search')
   } else if (pathParts.length > 1) {
     const rawPageName = pathParts[pathParts.length - 1]
-    const pageName = segmentLabels[rawPageName] ?? rawPageName.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-    breadcrumb = `${contextName} / ${pageName}`
+    const pageName = segmentLabels[rawPageName] ??
+      rawPageName.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+    breadcrumbSegments = [contextName]
     title = pageName
-  } else if (location.pathname === '/search') {
-    breadcrumb = t('search.title', 'Поиск')
-    title = t('search.title', 'Поиск')
   } else {
     title = t(`shell.${currentShell}`)
   }
 
+  /* ── Notification dropdown ── */
   const [showNotifications, setShowNotifications] = useState(false)
   const bellRef = useRef<HTMLButtonElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -106,61 +125,77 @@ export function ShellHeader({ onMobileMenuToggle }: ShellHeaderProps) {
 
   return (
     <header
-      className={cn(
-        'shell-header-surface sticky top-0 z-30 flex h-16 items-center justify-between border-b px-4 md:px-6',
-        'border-border',
-      )}
+      className="shell-header-surface sticky top-0 z-30 flex h-[var(--header-height)] items-center justify-between px-4 md:px-6"
       role="banner"
     >
-      {/* Left: mobile menu + shell indicator + breadcrumb */}
-      <div className="min-w-0 flex items-center gap-2 md:gap-3">
-        {/* Mobile hamburger */}
+      {/* ═══ Left side ═══ */}
+      <div className="min-w-0 flex items-center gap-3">
+        {/* Mobile menu toggle */}
         {onMobileMenuToggle && (
           <button
             onClick={onMobileMenuToggle}
-            className="md:hidden flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+            className="md:hidden flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-surface-hover hover:text-foreground"
             aria-label={t('a11y.openMenu')}
           >
             <Menu className="h-5 w-5" />
           </button>
         )}
 
-        <div className={cn('hidden sm:flex h-7 items-center gap-1.5 rounded-full px-2.5 soft-inset-ring', shellMeta.bgColor)}>
-          <div className={cn('h-1.5 w-1.5 rounded-full', shellMeta.color.replace('text-', 'bg-'))} />
-          <span className={cn('text-[10px] font-semibold uppercase tracking-wider', shellMeta.color)}>
+        {/* Shell indicator pill */}
+        <div className={cn('hidden sm:flex h-6 items-center gap-1.5 rounded-md px-2', meta.bg)}>
+          <div className={cn('h-1.5 w-1.5 rounded-full', meta.dot)} />
+          <span className={cn('text-[10px] font-semibold uppercase tracking-wider', meta.accent)}>
             {shellLabel}
           </span>
         </div>
 
+        {/* Breadcrumb + Title */}
         <div className="min-w-0">
-          <p className="hidden truncate text-[11px] text-muted-foreground sm:block">{breadcrumb}</p>
-          <h1 className="truncate text-[16px] font-semibold tracking-tight text-foreground">{title}</h1>
+          {breadcrumbSegments.length > 0 && (
+            <div className="hidden sm:flex items-center gap-1 text-[11px] text-text-tertiary">
+              {breadcrumbSegments.map((seg, i) => (
+                <span key={i} className="flex items-center gap-1">
+                  {i > 0 && <ChevronRight className="h-2.5 w-2.5" />}
+                  <span className="truncate max-w-[160px]">{seg}</span>
+                </span>
+              ))}
+              {title && (
+                <>
+                  <ChevronRight className="h-2.5 w-2.5" />
+                  <span className="truncate max-w-[200px] text-text-secondary font-medium">{title}</span>
+                </>
+              )}
+            </div>
+          )}
+          <h1 className="truncate text-[15px] font-semibold tracking-tight text-foreground sm:hidden">
+            {title}
+          </h1>
         </div>
 
+        {/* Role badge */}
         {role && (
-          <div className="hidden lg:flex items-center gap-1.5 rounded-full border border-border/80 bg-background/80 px-2.5 py-1 soft-inset-ring">
-            <Sparkles className="h-3 w-3 text-primary" />
-            <span className="text-[11px] font-medium text-muted-foreground">
-              {ROLE_LABELS[role]}
-            </span>
-          </div>
+          <span className="hidden lg:inline-flex items-center rounded-md bg-surface-2 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-text-secondary">
+            {ROLE_LABELS[role]}
+          </span>
         )}
       </div>
 
-      {/* Right: actions */}
-      <div className="flex items-center gap-2 md:gap-2.5">
+      {/* ═══ Right side ═══ */}
+      <div className="flex items-center gap-1 md:gap-1.5">
+        {/* Search button (desktop) */}
         <button
           onClick={() => navigate('/search')}
-          className="hidden items-center gap-2 rounded-full border border-border/80 bg-background/80 px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex soft-inset-ring"
-          aria-label={t('nav.search', 'Поиск')}
+          className="hidden md:flex items-center gap-2 rounded-lg border border-border bg-surface-hover/50 px-3 py-1.5 text-[13px] text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground hover:border-border-hover"
+          aria-label={t('nav.search', 'Search')}
         >
           <Search className="h-3.5 w-3.5" />
-          <span>{t('nav.search', 'Поиск')}</span>
-          <span className="rounded-md border border-border bg-card px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+          <span>{t('nav.search', 'Search')}</span>
+          <kbd className="ml-2 rounded border border-border bg-surface-1 px-1.5 py-0.5 text-[10px] font-medium text-text-tertiary">
             Ctrl+K
-          </span>
+          </kbd>
         </button>
 
+        {/* Language switcher */}
         <div className="hidden md:block">
           <LanguageSwitcher />
         </div>
@@ -170,55 +205,67 @@ export function ShellHeader({ onMobileMenuToggle }: ShellHeaderProps) {
           <button
             ref={bellRef}
             onClick={() => setShowNotifications((v) => !v)}
-            className="relative flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            className="relative flex h-8 w-8 items-center justify-center rounded-md text-text-secondary transition-colors hover:bg-surface-hover hover:text-foreground"
             title={t('header.notificationsTooltip')}
             aria-label={t('header.notificationsTooltip', 'Notifications')}
             aria-expanded={showNotifications}
           >
-            <Bell className="h-4 w-4" />
+            <Bell className="h-[18px] w-[18px]" />
           </button>
 
           {showNotifications && (
             <div
-            ref={dropdownRef}
-            className="notification-dropdown shell-panel absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl p-2"
-            role="dialog"
-            aria-label={t('a11y.notifications')}
-          >
-            <div className="flex items-center justify-between px-3 pt-2 pb-1">
-                <span className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              ref={dropdownRef}
+              className="notification-dropdown absolute right-0 top-full z-50 mt-2 w-[340px] rounded-xl border border-border bg-surface-1 shadow-xl"
+              role="dialog"
+              aria-label={t('a11y.notifications')}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
+                <span className="text-[13px] font-semibold text-foreground">
                   {t('header.notifications')}
                 </span>
-                <span className="rounded-full border border-border bg-background px-2 py-1 text-[10px] font-medium text-muted-foreground">0</span>
+                <span className="rounded-full bg-surface-2 px-2 py-0.5 text-[10px] font-medium text-text-secondary">
+                  0
+                </span>
               </div>
-              <div className="h-px bg-border mx-2 my-1" />
-              <div className="flex flex-col items-center gap-2 px-3 py-10">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/8">
-                  <Inbox className="h-7 w-7 text-primary/70" />
+
+              <div className="mx-4 h-px bg-border" />
+
+              {/* Empty state */}
+              <div className="flex flex-col items-center gap-2.5 px-4 py-10">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface-2">
+                  <Inbox className="h-5 w-5 text-text-tertiary" />
                 </div>
-                <p className="text-sm font-medium text-foreground">{t('header.noNotifications')}</p>
-                <p className="max-w-[220px] text-center text-xs leading-5 text-muted-foreground">
-                  Все важные события по HR, recruitment и организации будут появляться здесь.
+                <p className="text-[13px] font-medium text-foreground">
+                  {t('header.noNotifications')}
+                </p>
+                <p className="max-w-[240px] text-center text-[12px] leading-5 text-text-tertiary">
+                  Important events and updates will appear here.
                 </p>
               </div>
             </div>
           )}
         </div>
 
-        {/* User */}
+        {/* User button */}
         <button
           onClick={() => navigate('/profile')}
-          className="soft-inset-ring flex items-center gap-2 rounded-full border border-border/80 bg-background/80 px-2 py-1.5 transition-colors hover:bg-accent"
+          className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-surface-hover"
           aria-label={t('a11y.profile')}
         >
           {avatarUrl ? (
-            <AvatarImage src={avatarUrl} name={fullName} className="h-7 w-7 rounded-full object-cover" />
+            <AvatarImage
+              src={avatarUrl}
+              name={fullName}
+              className="h-7 w-7 rounded-lg object-cover ring-1 ring-border"
+            />
           ) : (
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/12 text-[11px] font-bold text-primary ring-1 ring-border">
               {initials}
             </div>
           )}
-          <span className="hidden max-w-24 truncate text-[13px] font-medium text-foreground sm:inline">
+          <span className="hidden max-w-[100px] truncate text-[13px] font-medium text-foreground sm:inline">
             {fullName ?? t('common.user')}
           </span>
         </button>

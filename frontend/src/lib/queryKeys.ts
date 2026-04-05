@@ -89,6 +89,12 @@ export const queryKeys = {
       ['ai', orgId, 'scorecards', params ?? {}] as const,
   },
 
+
+  // -- Roles
+  roles: {
+    permissions: (orgId: string) => ['role-permissions', orgId] as const,
+  },
+
   // -- Audit
   audit: {
     list: (orgId: string) => ['audit', orgId] as const,

@@ -1,0 +1,1 @@
+import{h as t}from"./index-DAP9TZ2K.js";function n(){return t.get("/users/me")}function o(e){return t.patch("/users/me",e)}function s(e){const a=new FormData;return a.append("file",e),t.post("/users/me/avatar",a,{headers:{"Content-Type":"multipart/form-data"}})}export{o as a,n as g,s as u};

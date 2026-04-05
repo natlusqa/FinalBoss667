@@ -13,6 +13,10 @@ export interface Approval {
   comment?: string | null
   created_at: string
   resolved_at?: string | null
+  target_user_name?: string | null
+  target_user_email?: string | null
+  requester_name?: string | null
+  requester_email?: string | null
 }
 
 export function listApprovals(orgId: string) {

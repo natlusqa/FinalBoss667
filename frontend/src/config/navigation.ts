@@ -44,7 +44,7 @@ export const companyNav: NavSection[] = [
   {
     labelKey: 'nav.sections.management',
     items: [
-      { to: '/company/approvals', labelKey: 'nav.approvals', icon: ClipboardCheck, roles: ['founder', 'ceo'] },
+      { to: '/company/approvals', labelKey: 'nav.approvals', icon: ClipboardCheck, roles: ['founder', 'ceo', 'hr', 'admin'] },
       { to: '/company/roles', labelKey: 'nav.roleManagement', icon: Shield, roles: ['founder', 'admin'] },
       { to: '/company/join-requests', labelKey: 'nav.joinRequests', icon: UserPlus, roles: ['founder', 'ceo', 'hr', 'recruiter'] },
       { to: '/company/documents', labelKey: 'nav.documents', icon: Files, roles: ['founder', 'ceo', 'hr', 'recruiter'] },
@@ -77,6 +77,12 @@ export const platformNav: NavSection[] = [
       { to: '/platform/support', labelKey: 'nav.techSupport', icon: HeadphonesIcon, platformRoles: ['superadmin', 'tech_support'] },
       { to: '/platform/billing', labelKey: 'nav.billing', icon: DollarSign, platformRoles: ['superadmin', 'accounting'] },
       { to: '/platform/marketing', labelKey: 'nav.marketing', icon: Megaphone, platformRoles: ['superadmin', 'marketing'] },
+    ],
+  },
+  {
+    labelKey: 'nav.sections.security',
+    items: [
+      { to: '/platform/audit-log', labelKey: 'nav.auditLog', icon: Shield, platformRoles: ['superadmin'] },
     ],
   },
 ]

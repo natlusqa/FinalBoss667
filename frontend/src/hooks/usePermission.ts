@@ -14,7 +14,7 @@ export function usePermission(permission: string): boolean {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
 
   const { data: rolePermissions } = useQuery({
-    queryKey: queryKeys.roles?.permissions(activeOrgId!) ?? ['role-permissions', activeOrgId],
+    queryKey: queryKeys.roles.permissions(activeOrgId!),
     queryFn: () => getOrgRolePermissions(activeOrgId!).then((r) => {
       const map: Record<string, string[]> = {}
       const roles = r.data.roles
@@ -43,7 +43,7 @@ export function usePermissions(): string[] {
   const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
 
   const { data: rolePermissions } = useQuery({
-    queryKey: queryKeys.roles?.permissions(activeOrgId!) ?? ['role-permissions', activeOrgId],
+    queryKey: queryKeys.roles.permissions(activeOrgId!),
     queryFn: () => getOrgRolePermissions(activeOrgId!).then((r) => {
       const map: Record<string, string[]> = {}
       const roles = r.data.roles

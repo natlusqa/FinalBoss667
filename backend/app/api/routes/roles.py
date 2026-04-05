@@ -414,9 +414,9 @@ async def assign_role_to_member(
     """Assign a role to a user within an org.
 
     Rules:
-    - Founder: can assign any role including CEO.
-    - CEO: can independently add HR and Admin roles.
-    - Admin: can assign custom roles, cannot assign CEO.
+    - Founder: can assign roles, including CEO.
+    - CEO: can independently assign HR and Admin only.
+    - Admin: should submit approval requests for role changes.
     """
     await _get_org_or_404(db, org_id)
     caller_role_obj = await _require_org_role(
@@ -431,7 +431,19 @@ async def assign_role_to_member(
 
     caller_role_name = caller_role_obj.name
 
-    # Enforce assignment restrictions
+    # Enforce assignment restrictions aligned with business workflow.
+    if body.role_name == OrgRole.FOUNDER.value:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Founder role cannot be reassigned via this endpoint",
+        )
+
+    if caller_role_name == OrgRole.ADMIN.value:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Admin cannot assign roles directly. Create an approval request with action 'change_role'",
+        )
+
     if caller_role_name == OrgRole.CEO.value:
         allowed_assign = [OrgRole.HR.value, OrgRole.ADMIN.value]
         if body.role_name not in allowed_assign:
@@ -439,21 +451,11 @@ async def assign_role_to_member(
                 status.HTTP_403_FORBIDDEN,
                 f"CEO can only assign HR or Admin roles, not '{body.role_name}'",
             )
-    elif caller_role_name == OrgRole.ADMIN.value:
-        if body.role_name == OrgRole.CEO.value:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "Admin cannot assign CEO role",
-            )
-        if body.role_name == OrgRole.FOUNDER.value:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "Admin cannot assign Founder role",
-            )
 
     # Only Founder can assign CEO
     if body.role_name == OrgRole.CEO.value and caller_role_name not in [
-        OrgRole.FOUNDER.value, "superadmin"
+        OrgRole.FOUNDER.value,
+        "superadmin",
     ]:
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,

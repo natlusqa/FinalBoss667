@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { Building2, Mail, Shield, Users } from 'lucide-react'
 import { useOrgStore } from '@/stores/orgStore'
-import { useUsers } from '@/hooks/useAdmin'
+import { useAuthStore } from '@/stores/authStore'
+import { useUpdateUserRole, useUsers } from '@/hooks/useAdmin'
+import { createApproval } from '@/api/approvals'
 import { ROLE_LABELS, type OrgRole, type User } from '@/types'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { DataTable, type ColumnDef } from '@/components/shared/DataTable'
 import { UserAvatar } from '@/components/shared/UserAvatar'
 import { DataMask } from '@/components/shared/DataMask'
+import { Button } from '@/components/ui/button'
 
 const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
   founder: 'bg-red-500/10 text-red-600',
@@ -25,6 +29,19 @@ const ROLE_COLORS: Partial<Record<OrgRole, string>> = {
   member: 'bg-gray-500/10 text-gray-600',
 }
 
+const BASE_ASSIGNABLE_ROLES: OrgRole[] = [
+  'ceo',
+  'hr',
+  'admin',
+  'recruiter',
+  'hiring_manager',
+  'accountant',
+  'team_lead',
+  'project_manager',
+  'developer',
+  'member',
+]
+
 function countByRole(users: User[]) {
   return users.reduce<Record<string, number>>((acc, user) => {
     const role = user.org_role || 'member'
@@ -33,15 +50,52 @@ function countByRole(users: User[]) {
   }, {})
 }
 
+function getDepartmentFromUser(user: User): string {
+  const raw = user.skills as unknown
+  if (raw && typeof raw === 'object' && !Array.isArray(raw) && 'department' in raw) {
+    const department = (raw as { department?: unknown }).department
+    if (typeof department === 'string' && department.trim()) {
+      return department.trim()
+    }
+  }
+  return ''
+}
+
 export default function CompanyPeoplePage() {
   const { t } = useTranslation()
   const activeOrgId = useOrgStore((s) => s.activeOrgId)
+  const activeOrgRole = useOrgStore((s) => s.activeOrgRole())
   const org = useOrgStore((s) => s.activeOrg())
+  const isSuperAdmin = useAuthStore((s) => s.isSuperAdmin)
+  const currentUserId = useAuthStore((s) => s.userId)
+
   const { data: users = [], isLoading } = useUsers(activeOrgId ?? '')
+  const updateUserRole = useUpdateUserRole(activeOrgId ?? '')
+
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<string>('all')
+  const [selectedRoleByUser, setSelectedRoleByUser] = useState<Record<string, OrgRole>>({})
+  const [departmentByUser, setDepartmentByUser] = useState<Record<string, string>>({})
+  const [positionByUser, setPositionByUser] = useState<Record<string, string>>({})
+  const [processingActionKey, setProcessingActionKey] = useState<string | null>(null)
 
   const roleCounts = useMemo(() => countByRole(users), [users])
+
+  const canManageRoles = isSuperAdmin || ['founder', 'ceo', 'hr', 'admin'].includes(activeOrgRole ?? '')
+  const requiresApprovalFlow = !isSuperAdmin && (activeOrgRole === 'hr' || activeOrgRole === 'admin')
+
+  const assignableRoles = useMemo<OrgRole[]>(() => {
+    if (isSuperAdmin || activeOrgRole === 'founder') {
+      return BASE_ASSIGNABLE_ROLES
+    }
+    if (activeOrgRole === 'ceo') {
+      return ['hr', 'admin']
+    }
+    if (activeOrgRole === 'hr' || activeOrgRole === 'admin') {
+      return BASE_ASSIGNABLE_ROLES
+    }
+    return []
+  }, [activeOrgRole, isSuperAdmin])
 
   const filteredUsers = useMemo(
     () =>
@@ -52,68 +106,355 @@ export default function CompanyPeoplePage() {
           !query ||
           user.full_name?.toLowerCase().includes(query) ||
           user.email?.toLowerCase().includes(query) ||
-          user.position?.toLowerCase().includes(query)
+          user.position?.toLowerCase().includes(query) ||
+          getDepartmentFromUser(user).toLowerCase().includes(query)
 
         return matchesRole && matchesSearch
       }),
     [roleFilter, search, users],
   )
 
+  function selectedRoleForUser(user: User): OrgRole {
+    return selectedRoleByUser[user.id] ?? ((user.org_role as OrgRole) ?? 'member')
+  }
+
+  function selectedDepartmentForUser(user: User): string {
+    return departmentByUser[user.id] ?? getDepartmentFromUser(user)
+  }
+
+  function selectedPositionForUser(user: User): string {
+    return positionByUser[user.id] ?? (user.position ?? '')
+  }
+
+  function isActionProcessing(userId: string, action: 'change_role' | 'move_department' | 'change_position' | 'fire') {
+    return processingActionKey === `${userId}:${action}`
+  }
+
+  async function handleRoleAction(user: User) {
+    if (!activeOrgId || !canManageRoles) return
+    if (user.org_role === 'founder' && !isSuperAdmin) {
+      toast.error(t('companyPeople.founderRoleLocked', 'Роль основателя нельзя изменить из этого интерфейса'))
+      return
+    }
+
+    const targetRole = selectedRoleForUser(user)
+    const currentRole = (user.org_role as OrgRole) ?? 'member'
+
+    if (targetRole === currentRole) {
+      toast.info(t('companyPeople.roleUnchanged', 'Роль уже установлена'))
+      return
+    }
+
+    const actionKey = `${user.id}:change_role`
+    setProcessingActionKey(actionKey)
+    try {
+      if (requiresApprovalFlow) {
+        await createApproval(activeOrgId, {
+          action_type: 'change_role',
+          target_user_id: user.id,
+          payload: { role: targetRole },
+        })
+        toast.success(t('companyPeople.approvalRequested', 'Запрос на смену роли отправлен на согласование'))
+      } else {
+        await updateUserRole.mutateAsync({ userId: user.id, role: targetRole })
+        toast.success(t('companyPeople.roleUpdated', 'Роль обновлена'))
+      }
+    } catch {
+      toast.error(t('companyPeople.roleUpdateError', 'Не удалось обработать смену роли'))
+    } finally {
+      setProcessingActionKey(null)
+    }
+  }
+
+  async function handleMoveDepartment(user: User) {
+    if (!activeOrgId || !requiresApprovalFlow) return
+    if (user.org_role === 'founder') {
+      toast.error(t('companyPeople.founderActionLocked', 'Действия над основателем через этот интерфейс запрещены'))
+      return
+    }
+
+    const department = selectedDepartmentForUser(user).trim()
+    if (!department) {
+      toast.error(t('companyPeople.departmentRequired', 'Укажите отдел для перемещения'))
+      return
+    }
+
+    const actionKey = `${user.id}:move_department`
+    setProcessingActionKey(actionKey)
+    try {
+      await createApproval(activeOrgId, {
+        action_type: 'move_department',
+        target_user_id: user.id,
+        payload: { department },
+      })
+      toast.success(t('companyPeople.moveDepartmentRequested', 'Запрос на перевод по отделу отправлен'))
+    } catch {
+      toast.error(t('companyPeople.moveDepartmentError', 'Не удалось отправить запрос на перевод'))
+    } finally {
+      setProcessingActionKey(null)
+    }
+  }
+
+  async function handleChangePosition(user: User) {
+    if (!activeOrgId || !requiresApprovalFlow) return
+    if (user.org_role === 'founder') {
+      toast.error(t('companyPeople.founderActionLocked', 'Действия над основателем через этот интерфейс запрещены'))
+      return
+    }
+
+    const position = selectedPositionForUser(user).trim()
+    if (!position) {
+      toast.error(t('companyPeople.positionRequired', 'Укажите новую должность'))
+      return
+    }
+
+    const actionKey = `${user.id}:change_position`
+    setProcessingActionKey(actionKey)
+    try {
+      await createApproval(activeOrgId, {
+        action_type: 'change_position',
+        target_user_id: user.id,
+        payload: { position },
+      })
+      toast.success(t('companyPeople.changePositionRequested', 'Запрос на смену должности отправлен'))
+    } catch {
+      toast.error(t('companyPeople.changePositionError', 'Не удалось отправить запрос на смену должности'))
+    } finally {
+      setProcessingActionKey(null)
+    }
+  }
+
+  async function handleFireUser(user: User) {
+    if (!activeOrgId || !requiresApprovalFlow) return
+    if (user.id === currentUserId) {
+      toast.error(t('companyPeople.selfFireBlocked', 'Нельзя отправить заявку на собственное увольнение'))
+      return
+    }
+    if (user.org_role === 'founder') {
+      toast.error(t('companyPeople.founderActionLocked', 'Действия над основателем через этот интерфейс запрещены'))
+      return
+    }
+
+    const confirmed = window.confirm(
+      t('companyPeople.fireConfirm', {
+        name: user.full_name,
+        defaultValue: `Отправить заявку на увольнение сотрудника ${user.full_name}?`,
+      }),
+    )
+    if (!confirmed) return
+
+    const actionKey = `${user.id}:fire`
+    setProcessingActionKey(actionKey)
+    try {
+      await createApproval(activeOrgId, {
+        action_type: 'fire',
+        target_user_id: user.id,
+      })
+      toast.success(t('companyPeople.fireRequested', 'Заявка на увольнение отправлена на согласование'))
+    } catch {
+      toast.error(t('companyPeople.fireError', 'Не удалось отправить заявку на увольнение'))
+    } finally {
+      setProcessingActionKey(null)
+    }
+  }
+
   const columns = useMemo<ColumnDef<User>[]>(
-    () => [
-      {
-        id: 'person',
-        header: t('companyPeople.employee', 'Сотрудник'),
-        cell: ({ row }) => (
-          <div className="flex items-center gap-3">
-            <UserAvatar
-              name={row.original.full_name}
-              src={row.original.avatar_url}
-              size="md"
-              status="offline"
-            />
-            <div className="min-w-0">
-              <p className="truncate font-medium text-foreground">{row.original.full_name}</p>
-              <p className="truncate text-xs text-muted-foreground">{row.original.position || t('companyPeople.noTitle', 'Должность не указана')}</p>
+    () => {
+      const base: ColumnDef<User>[] = [
+        {
+          id: 'person',
+          header: t('companyPeople.employee', 'Сотрудник'),
+          cell: ({ row }) => (
+            <div className="flex items-center gap-3">
+              <UserAvatar
+                name={row.original.full_name}
+                src={row.original.avatar_url}
+                size="md"
+                status="offline"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-medium text-foreground">{row.original.full_name}</p>
+                <p className="truncate text-xs text-muted-foreground">{row.original.position || t('companyPeople.noTitle', 'Должность не указана')}</p>
+              </div>
             </div>
-          </div>
-        ),
-      },
-      {
-        id: 'contact',
-        header: t('companyPeople.contact', 'Контакты'),
-        cell: ({ row }) => (
-          <div className="space-y-1">
-            <div className="flex items-center gap-2 text-sm text-foreground">
-              <Mail className="h-3.5 w-3.5 text-muted-foreground" />
-              <DataMask maskedValue="••••@••••.••">{row.original.email}</DataMask>
+          ),
+        },
+        {
+          id: 'contact',
+          header: t('companyPeople.contact', 'Контакты'),
+          cell: ({ row }) => (
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 text-sm text-foreground">
+                <Mail className="h-3.5 w-3.5 text-muted-foreground" />
+                <DataMask maskedValue="••••@••••.••">{row.original.email}</DataMask>
+              </div>
+              <p className="text-xs text-muted-foreground">{row.original.phone || t('companyPeople.noPhone', 'Телефон не указан')}</p>
             </div>
-            <p className="text-xs text-muted-foreground">{row.original.phone || t('companyPeople.noPhone', 'Телефон не указан')}</p>
-          </div>
-        ),
-      },
-      {
-        id: 'role',
-        header: t('companyPeople.role', 'Роль'),
+          ),
+        },
+        {
+          id: 'role',
+          header: t('companyPeople.role', 'Роль'),
+          cell: ({ row }) => {
+            const role = (row.original.org_role || 'member') as OrgRole
+            const colorClass = ROLE_COLORS[role] || ROLE_COLORS.member!
+
+            return (
+              <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${colorClass}`}>
+                <Shield className="h-3 w-3" />
+                {ROLE_LABELS[role] || role}
+              </span>
+            )
+          },
+        },
+        {
+          id: 'department',
+          header: t('companyPeople.department', 'Отдел'),
+          cell: ({ row }) => {
+            const department = getDepartmentFromUser(row.original)
+            return <span className="text-sm text-muted-foreground">{department || t('companyPeople.unassigned', 'Не назначен')}</span>
+          },
+        },
+      ]
+
+      if (!canManageRoles) return base
+
+      base.push({
+        id: 'roleActions',
+        header: t('companyPeople.roleActions', 'Управление ролью'),
         cell: ({ row }) => {
-          const role = (row.original.org_role || 'member') as OrgRole
-          const colorClass = ROLE_COLORS[role] || ROLE_COLORS.member!
+          const user = row.original
+          const selectedRole = selectedRoleForUser(user)
+          const isProcessing = isActionProcessing(user.id, 'change_role')
+          const isSelf = user.id === currentUserId
+          const founderLocked = user.org_role === 'founder' && !isSuperAdmin
 
           return (
-            <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${colorClass}`}>
-              <Shield className="h-3 w-3" />
-              {ROLE_LABELS[role] || role}
-            </span>
+            <div className="flex min-w-[250px] items-center gap-2">
+              <select
+                value={selectedRole}
+                disabled={isProcessing || founderLocked}
+                onChange={(e) =>
+                  setSelectedRoleByUser((prev) => ({
+                    ...prev,
+                    [user.id]: e.target.value as OrgRole,
+                  }))
+                }
+                className="h-8 rounded-md border border-border bg-background px-2 text-xs text-foreground focus:border-ring focus:outline-none"
+              >
+                {assignableRoles.map((role) => (
+                  <option key={role} value={role}>{ROLE_LABELS[role] || role}</option>
+                ))}
+              </select>
+
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={isProcessing || isSelf || founderLocked}
+                onClick={() => void handleRoleAction(user)}
+                className="h-8 px-2 text-xs"
+              >
+                {requiresApprovalFlow
+                  ? t('companyPeople.requestRoleChange', 'Запросить')
+                  : t('companyPeople.applyRoleChange', 'Применить')}
+              </Button>
+            </div>
           )
         },
-      },
-      {
-        id: 'department',
-        header: t('companyPeople.department', 'Отдел'),
-        cell: () => <span className="text-sm text-muted-foreground">{t('companyPeople.unassigned', 'Не назначен')}</span>,
-      },
+      })
+
+      if (requiresApprovalFlow) {
+        base.push({
+          id: 'hrActions',
+          header: t('companyPeople.hrActions', 'HR/Admin действия'),
+          cell: ({ row }) => {
+            const user = row.original
+            const founderLocked = user.org_role === 'founder'
+            const isSelf = user.id === currentUserId
+
+            const moveProcessing = isActionProcessing(user.id, 'move_department')
+            const positionProcessing = isActionProcessing(user.id, 'change_position')
+            const fireProcessing = isActionProcessing(user.id, 'fire')
+
+            return (
+              <div className="min-w-[360px] space-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    value={selectedDepartmentForUser(user)}
+                    onChange={(e) =>
+                      setDepartmentByUser((prev) => ({
+                        ...prev,
+                        [user.id]: e.target.value,
+                      }))
+                    }
+                    placeholder={t('companyPeople.departmentPlaceholder', 'Новый отдел')}
+                    disabled={moveProcessing || founderLocked}
+                    className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground focus:border-ring focus:outline-none"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={moveProcessing || founderLocked}
+                    onClick={() => void handleMoveDepartment(user)}
+                    className="h-8 px-2 text-xs"
+                  >
+                    {t('companyPeople.requestMove', 'Перевести')}
+                  </Button>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <input
+                    value={selectedPositionForUser(user)}
+                    onChange={(e) =>
+                      setPositionByUser((prev) => ({
+                        ...prev,
+                        [user.id]: e.target.value,
+                      }))
+                    }
+                    placeholder={t('companyPeople.positionPlaceholder', 'Новая должность')}
+                    disabled={positionProcessing || founderLocked}
+                    className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs text-foreground focus:border-ring focus:outline-none"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={positionProcessing || founderLocked}
+                    onClick={() => void handleChangePosition(user)}
+                    className="h-8 px-2 text-xs"
+                  >
+                    {t('companyPeople.requestPositionChange', 'Сменить')}
+                  </Button>
+                </div>
+
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={fireProcessing || founderLocked || isSelf}
+                  onClick={() => void handleFireUser(user)}
+                  className="h-8 px-2 text-xs"
+                >
+                  {t('companyPeople.requestFire', 'Уволить (заявка)')}
+                </Button>
+              </div>
+            )
+          },
+        })
+      }
+
+      return base
+    },
+    [
+      t,
+      canManageRoles,
+      selectedRoleByUser,
+      processingActionKey,
+      assignableRoles,
+      requiresApprovalFlow,
+      currentUserId,
+      isSuperAdmin,
+      departmentByUser,
+      positionByUser,
     ],
-    [t],
   )
 
   if (!activeOrgId) {
@@ -162,7 +503,7 @@ export default function CompanyPeoplePage() {
           searchable
           globalFilter={search}
           onGlobalFilterChange={setSearch}
-          searchPlaceholder={t('companyPeople.searchPlaceholder', 'Поиск по сотрудникам, ролям и должностям...')}
+          searchPlaceholder={t('companyPeople.searchPlaceholder', 'Поиск по сотрудникам, ролям, отделам и должностям...')}
           emptyIcon={Users}
           emptyTitle={t('companyPeople.emptyTitle', 'Нет сотрудников')}
           emptyDescription={t('companyPeople.emptyDescription', 'Измените поиск или фильтры.')}

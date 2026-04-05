@@ -43,6 +43,48 @@ async def _get_user_role_name(
     return result.scalar_one_or_none()
 
 
+
+def _validate_approval_request(body: ApprovalCreate) -> None:
+    """Validate approval payload so HR/Admin actions can't bypass required fields."""
+    actions_requiring_target = {"hire", "fire", "move_department", "change_position", "change_role"}
+    if body.action_type in actions_requiring_target and body.target_user_id is None:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "target_user_id is required for this action",
+        )
+
+    payload = body.payload or {}
+
+    if body.action_type == "move_department":
+        department = payload.get("department")
+        if not isinstance(department, str) or not department.strip():
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "move_department requires payload.department",
+            )
+
+    if body.action_type == "change_position":
+        position = payload.get("position")
+        if not isinstance(position, str) or not position.strip():
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "change_position requires payload.position",
+            )
+
+    if body.action_type == "change_role":
+        role_name = payload.get("role")
+        if not isinstance(role_name, str) or not role_name.strip():
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST,
+                "change_role requires payload.role",
+            )
+        if role_name == OrgRole.FOUNDER.value:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Founder role cannot be reassigned via approval flow",
+            )
+
+
 @router.get("/orgs/{org_id}/approvals", response_model=list[ApprovalResponse])
 async def list_approvals(
     org_id: uuid.UUID,
@@ -71,7 +113,37 @@ async def list_approvals(
 
     stmt = stmt.order_by(ActionApproval.created_at.desc())
     result = await db.execute(stmt)
-    return result.scalars().all()
+    approvals = result.scalars().all()
+
+    # Enrich with user names
+    user_ids: set[uuid.UUID] = set()
+    for a in approvals:
+        user_ids.add(a.requester_id)
+        if a.target_user_id:
+            user_ids.add(a.target_user_id)
+
+    users_map: dict[uuid.UUID, User] = {}
+    if user_ids:
+        users_stmt = select(User).where(User.id.in_(user_ids))
+        users_result = await db.execute(users_stmt)
+        for u in users_result.scalars().all():
+            users_map[u.id] = u
+
+    enriched: list[ApprovalResponse] = []
+    for a in approvals:
+        resp = ApprovalResponse.model_validate(a)
+        requester = users_map.get(a.requester_id)
+        if requester:
+            resp.requester_name = requester.full_name
+            resp.requester_email = requester.email
+        if a.target_user_id:
+            target = users_map.get(a.target_user_id)
+            if target:
+                resp.target_user_name = target.full_name
+                resp.target_user_email = target.email
+        enriched.append(resp)
+
+    return enriched
 
 
 @router.post(
@@ -105,6 +177,8 @@ async def create_approval(
             status.HTTP_400_BAD_REQUEST,
             f"Invalid action type. Must be one of: {valid_actions}",
         )
+
+    _validate_approval_request(body)
 
     approver_role = await determine_approver(db, org_id)
 
@@ -158,6 +232,13 @@ async def approve_action(
 
     if approval.status != "pending":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Approval is no longer pending")
+
+    # Prevent requester from approving/rejecting their own request.
+    if approval.requester_id == current_user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Requester cannot approve their own approval request",
+        )
 
     # Check that the approver has the right role
     if not is_platform_admin:
@@ -217,6 +298,12 @@ async def reject_action(
 
     if approval.status != "pending":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Approval is no longer pending")
+
+    if approval.requester_id == current_user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Requester cannot reject their own approval request",
+        )
 
     if not is_platform_admin:
         if role_name != approval.approver_role:

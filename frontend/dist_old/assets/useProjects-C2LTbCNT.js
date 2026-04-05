@@ -1,0 +1,1 @@
+import{a1 as s,a2 as t}from"./index-DAP9TZ2K.js";import{l as a}from"./projects-DVVfnKse.js";function n(e){return s({queryKey:t.projects.list(e),queryFn:()=>a(e).then(r=>r.data),enabled:!!e})}export{n as u};

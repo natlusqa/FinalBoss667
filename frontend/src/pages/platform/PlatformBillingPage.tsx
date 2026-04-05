@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import {
-  Building2, CreditCard, DollarSign, Loader2, Search, TrendingUp,
+  AlertTriangle, Building2, CheckCircle2, CreditCard, DollarSign,
+  Loader2, Percent, Search, ShieldOff, TrendingUp, X,
 } from 'lucide-react'
 import { useAuthStore } from '@/stores/authStore'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { Button } from '@/components/ui/button'
 import api from '@/api/client'
 
 interface CompanyBilling {
@@ -14,7 +16,7 @@ interface CompanyBilling {
   org_id: string
   org_name: string
   plan_name: string
-  status: 'active' | 'trial' | 'expired' | 'cancelled'
+  status: string
   amount: number
   currency: string
   next_payment_at?: string
@@ -30,11 +32,13 @@ interface BillingStats {
   expired_accounts: number
 }
 
-const STATUS_COLORS: Record<string, string> = {
-  active: 'text-green-600 bg-green-500/10',
-  trial: 'text-blue-600 bg-blue-500/10',
-  expired: 'text-red-600 bg-red-500/10',
-  cancelled: 'text-gray-600 bg-gray-500/10',
+const STATUS_CONFIG: Record<string, { label: string; color: string }> = {
+  active: { label: 'Активна', color: 'text-green-600 bg-green-500/10' },
+  trial: { label: 'Пробная', color: 'text-blue-600 bg-blue-500/10' },
+  expired: { label: 'Просрочена', color: 'text-red-600 bg-red-500/10' },
+  cancelled: { label: 'Отменена', color: 'text-gray-600 bg-gray-500/10' },
+  suspended: { label: 'Приостановлена', color: 'text-orange-600 bg-orange-500/10' },
+  overdue: { label: 'Просрочена', color: 'text-red-600 bg-red-500/10' },
 }
 
 export default function PlatformBillingPage() {
@@ -48,6 +52,11 @@ export default function PlatformBillingPage() {
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [actionTarget, setActionTarget] = useState<CompanyBilling | null>(null)
+  const [actionType, setActionType] = useState<string | null>(null)
+  const [discountValue, setDiscountValue] = useState('')
+  const [actionReason, setActionReason] = useState('')
+  const [actionLoading, setActionLoading] = useState(false)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -58,16 +67,12 @@ export default function PlatformBillingPage() {
       ])
       if (companiesRes.status === 'fulfilled') setCompanies(companiesRes.value.data ?? [])
       if (statsRes.status === 'fulfilled') setStats(statsRes.value.data ?? stats)
-    } catch {
-      // API may not be ready
-    } finally {
+    } catch { /* API may not be ready */ } finally {
       setLoading(false)
     }
   }, [])
 
-  useEffect(() => {
-    void loadData()
-  }, [loadData])
+  useEffect(() => { void loadData() }, [loadData])
 
   const filtered = useMemo(() => {
     return companies.filter((c) => {
@@ -78,16 +83,71 @@ export default function PlatformBillingPage() {
     })
   }, [companies, statusFilter, search])
 
-  function formatCurrency(amount: number, currency: string) {
-    return new Intl.NumberFormat('ru-RU', { style: 'currency', currency }).format(amount)
+  function formatCurrency(amount: number, currency = 'RUB') {
+    return new Intl.NumberFormat('ru-RU', { style: 'currency', currency, maximumFractionDigits: 0 }).format(amount)
+  }
+
+  function openAction(company: CompanyBilling, type: string) {
+    setActionTarget(company)
+    setActionType(type)
+    setDiscountValue(String(company.discount_percent ?? ''))
+    setActionReason('')
+  }
+
+  async function executeAction() {
+    if (!actionTarget || !actionType) return
+    setActionLoading(true)
+    try {
+      const orgId = actionTarget.org_id
+      switch (actionType) {
+        case 'discount':
+          await api.post(`/platform/billing/${orgId}/discount`, {
+            discount_percent: discountValue ? parseInt(discountValue) : null,
+            reason: actionReason || undefined,
+          })
+          toast.success('Скидка установлена')
+          break
+        case 'suspend':
+          await api.post(`/platform/billing/${orgId}/suspend`, { reason: actionReason || undefined })
+          toast.success('Компания приостановлена')
+          break
+        case 'restore':
+          await api.post(`/platform/billing/${orgId}/restore`)
+          toast.success('Компания восстановлена')
+          break
+        case 'mark-overdue':
+          await api.post(`/platform/billing/${orgId}/mark-overdue`)
+          toast.success('Отмечена как просроченная')
+          break
+        case 'mark-paid':
+          await api.post(`/platform/billing/${orgId}/mark-paid`)
+          toast.success('Оплата подтверждена')
+          break
+      }
+      setActionTarget(null)
+      setActionType(null)
+      await loadData()
+    } catch {
+      toast.error('Не удалось выполнить действие')
+    } finally {
+      setActionLoading(false)
+    }
   }
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t('billing.title', 'Биллинг и финансы')}
-        description={t('billing.description', 'Финансовое управление: подписки компаний, платежи, скидки и доходность.')}
-        eyebrow={t('shell.platform')}
+        title="Биллинг и финансы"
+        description="Финансовое управление: подписки компаний, платежи, скидки и доходность."
+        eyebrow="Platform"
+        badge={
+          stats.expired_accounts > 0 ? (
+            <span className="inline-flex items-center gap-1 rounded-md border border-red-500/20 bg-red-500/10 px-2 py-1 text-xs font-medium text-red-600">
+              <AlertTriangle className="h-3 w-3" />
+              {stats.expired_accounts} просрочено
+            </span>
+          ) : undefined
+        }
       />
 
       {/* Stats */}
@@ -98,8 +158,8 @@ export default function PlatformBillingPage() {
               <TrendingUp className="h-5 w-5 text-green-500" />
             </div>
             <div>
-              <p className="text-lg font-semibold text-foreground">{formatCurrency(stats.total_revenue, 'RUB')}</p>
-              <p className="text-xs text-muted-foreground">{t('billing.totalRevenue', 'Общий доход')}</p>
+              <p className="text-lg font-semibold text-foreground">{formatCurrency(stats.total_revenue)}</p>
+              <p className="text-xs text-muted-foreground">Общий доход</p>
             </div>
           </div>
         </div>
@@ -110,7 +170,7 @@ export default function PlatformBillingPage() {
             </div>
             <div>
               <p className="text-lg font-semibold text-foreground">{stats.active_subscriptions}</p>
-              <p className="text-xs text-muted-foreground">{t('billing.activeSubscriptions', 'Активные подписки')}</p>
+              <p className="text-xs text-muted-foreground">Активные подписки</p>
             </div>
           </div>
         </div>
@@ -121,18 +181,18 @@ export default function PlatformBillingPage() {
             </div>
             <div>
               <p className="text-lg font-semibold text-foreground">{stats.trial_accounts}</p>
-              <p className="text-xs text-muted-foreground">{t('billing.trialAccounts', 'Пробный период')}</p>
+              <p className="text-xs text-muted-foreground">Пробный период</p>
             </div>
           </div>
         </div>
         <div className="rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-red-500/10">
-              <DollarSign className="h-5 w-5 text-red-500" />
+              <AlertTriangle className="h-5 w-5 text-red-500" />
             </div>
             <div>
               <p className="text-lg font-semibold text-foreground">{stats.expired_accounts}</p>
-              <p className="text-xs text-muted-foreground">{t('billing.expiredAccounts', 'Просрочены')}</p>
+              <p className="text-xs text-muted-foreground">Просрочены</p>
             </div>
           </div>
         </div>
@@ -145,12 +205,12 @@ export default function PlatformBillingPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('billing.searchPlaceholder', 'Поиск по компании или тарифу...')}
+            placeholder="Поиск по компании или тарифу..."
             className="h-9 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm placeholder:text-muted-foreground focus:border-ring focus:outline-none"
           />
         </div>
         <div className="flex gap-1">
-          {(['all', 'active', 'trial', 'expired', 'cancelled'] as const).map((s) => (
+          {(['all', 'active', 'trial', 'expired', 'suspended', 'cancelled'] as const).map((s) => (
             <button
               key={s}
               onClick={() => setStatusFilter(s)}
@@ -160,7 +220,7 @@ export default function PlatformBillingPage() {
                   : 'border-border bg-card text-muted-foreground hover:bg-accent'
               }`}
             >
-              {s === 'all' ? t('common.all', 'Все') : s}
+              {s === 'all' ? 'Все' : STATUS_CONFIG[s]?.label || s}
             </button>
           ))}
         </div>
@@ -175,52 +235,182 @@ export default function PlatformBillingPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={DollarSign}
-            title={t('billing.empty', 'Нет данных по биллингу')}
-            description={t('billing.emptyDesc', 'Финансовые данные компаний будут отображаться здесь.')}
+            title="Нет данных по биллингу"
+            description="Финансовые данные компаний будут отображаться здесь."
           />
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{t('billing.company', 'Компания')}</th>
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{t('billing.plan', 'Тариф')}</th>
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{t('billing.amount', 'Сумма')}</th>
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{t('billing.seats', 'Мест')}</th>
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{t('billing.status', 'Статус')}</th>
-                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">{t('billing.nextPayment', 'Следующий платёж')}</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Компания</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Тариф</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Сумма</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Мест</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Статус</th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">Следующий платёж</th>
+                {canManage && <th className="px-4 py-2.5 text-right text-xs font-medium text-muted-foreground">Действия</th>}
               </tr>
             </thead>
             <tbody>
-              {filtered.map((company) => (
-                <tr key={company.id} className="border-b border-border last:border-0 hover:bg-accent/50 transition-colors">
-                  <td className="px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="h-4 w-4 text-muted-foreground" />
-                      <span className="font-medium text-foreground">{company.org_name}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{company.plan_name}</td>
-                  <td className="px-4 py-3 font-medium text-foreground">
-                    {formatCurrency(company.amount, company.currency)}
-                    {company.discount_percent ? (
-                      <span className="ml-1 text-xs text-green-600">-{company.discount_percent}%</span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{company.seats}</td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${STATUS_COLORS[company.status]}`}>
-                      {company.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {company.next_payment_at ? new Date(company.next_payment_at).toLocaleDateString() : '—'}
-                  </td>
-                </tr>
-              ))}
+              {filtered.map((company) => {
+                const statusCfg = STATUS_CONFIG[company.status] || STATUS_CONFIG.active
+                return (
+                  <tr key={company.id} className="border-b border-border last:border-0 hover:bg-accent/50 transition-colors">
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="h-4 w-4 text-muted-foreground" />
+                        <span className="font-medium text-foreground">{company.org_name}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{company.plan_name}</td>
+                    <td className="px-4 py-3 font-medium text-foreground">
+                      {formatCurrency(company.amount, company.currency)}
+                      {company.discount_percent ? (
+                        <span className="ml-1 text-xs text-green-600">-{company.discount_percent}%</span>
+                      ) : null}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{company.seats}</td>
+                    <td className="px-4 py-3">
+                      <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${statusCfg.color}`}>
+                        {statusCfg.label}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {company.next_payment_at ? new Date(company.next_payment_at).toLocaleDateString('ru-RU') : '—'}
+                    </td>
+                    {canManage && (
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            onClick={() => openAction(company, 'discount')}
+                            className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-accent transition-colors"
+                            title="Скидка"
+                          >
+                            <Percent className="h-3 w-3" />
+                          </button>
+                          {company.status === 'active' && (
+                            <>
+                              <button
+                                onClick={() => openAction(company, 'suspend')}
+                                className="rounded-md border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50 transition-colors"
+                                title="Приостановить"
+                              >
+                                <ShieldOff className="h-3 w-3" />
+                              </button>
+                              <button
+                                onClick={() => openAction(company, 'mark-overdue')}
+                                className="rounded-md border border-amber-200 px-2 py-1 text-xs text-amber-600 hover:bg-amber-50 transition-colors"
+                                title="Просрочка"
+                              >
+                                <AlertTriangle className="h-3 w-3" />
+                              </button>
+                            </>
+                          )}
+                          {(company.status === 'suspended' || company.status === 'cancelled') && (
+                            <button
+                              onClick={() => openAction(company, 'restore')}
+                              className="rounded-md border border-green-200 px-2 py-1 text-xs text-green-600 hover:bg-green-50 transition-colors"
+                              title="Восстановить"
+                            >
+                              <CheckCircle2 className="h-3 w-3" />
+                            </button>
+                          )}
+                          {company.status === 'expired' && (
+                            <button
+                              onClick={() => openAction(company, 'mark-paid')}
+                              className="rounded-md border border-green-200 px-2 py-1 text-xs text-green-600 hover:bg-green-50 transition-colors"
+                              title="Подтвердить оплату"
+                            >
+                              <DollarSign className="h-3 w-3" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         )}
       </div>
+
+      {/* Action Modal */}
+      {actionTarget && actionType && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => { setActionTarget(null); setActionType(null) }} />
+          <div className="relative z-10 w-full max-w-md mx-4 rounded-2xl border border-border bg-card shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="flex items-center justify-between border-b border-border px-6 py-4">
+              <h3 className="text-base font-semibold text-foreground">
+                {actionType === 'discount' && 'Установить скидку'}
+                {actionType === 'suspend' && 'Приостановить компанию'}
+                {actionType === 'restore' && 'Восстановить компанию'}
+                {actionType === 'mark-overdue' && 'Отметить просрочку'}
+                {actionType === 'mark-paid' && 'Подтвердить оплату'}
+              </h3>
+              <button onClick={() => { setActionTarget(null); setActionType(null) }}
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-accent transition-colors">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="px-6 py-5 space-y-4">
+              <div className="flex items-center gap-2 text-sm text-foreground">
+                <Building2 className="h-4 w-4 text-muted-foreground" />
+                <span className="font-medium">{actionTarget.org_name}</span>
+              </div>
+
+              {actionType === 'discount' && (
+                <div>
+                  <label className="text-xs text-muted-foreground">Скидка (%)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={discountValue}
+                    onChange={(e) => setDiscountValue(e.target.value)}
+                    placeholder="0"
+                    className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-3 text-sm text-foreground focus:border-ring focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {(actionType === 'discount' || actionType === 'suspend') && (
+                <div>
+                  <label className="text-xs text-muted-foreground">Причина (необязательно)</label>
+                  <textarea
+                    value={actionReason}
+                    onChange={(e) => setActionReason(e.target.value)}
+                    placeholder="Укажите причину..."
+                    rows={2}
+                    className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none resize-none"
+                  />
+                </div>
+              )}
+
+              {(actionType === 'restore' || actionType === 'mark-overdue' || actionType === 'mark-paid') && (
+                <p className="text-sm text-muted-foreground">
+                  {actionType === 'restore' && 'Компания будет восстановлена и снова станет активной.'}
+                  {actionType === 'mark-overdue' && 'Компания будет отмечена как просроченная. Это повлияет на её статус.'}
+                  {actionType === 'mark-paid' && 'Оплата будет подтверждена. Следующий платёж будет через 30 дней.'}
+                </p>
+              )}
+            </div>
+            <div className="border-t border-border px-6 py-4 flex items-center justify-end gap-2">
+              <Button variant="outline" onClick={() => { setActionTarget(null); setActionType(null) }}>
+                Отмена
+              </Button>
+              <Button
+                onClick={executeAction}
+                disabled={actionLoading}
+                variant={actionType === 'suspend' || actionType === 'mark-overdue' ? 'destructive' : 'default'}
+              >
+                {actionLoading && <Loader2 className="h-3 w-3 animate-spin mr-1" />}
+                Подтвердить
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

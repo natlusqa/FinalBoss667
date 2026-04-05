@@ -13,8 +13,8 @@ export function getOrg(orgId: string) {
   return api.get<Org>(`/orgs/${orgId}`)
 }
 
-export function joinOrg(orgCode: string) {
-  return api.post('/orgs/join-request', { org_code: orgCode })
+export function joinOrg(orgCode: string, comment?: string) {
+  return api.post('/orgs/join-request', { org_code: orgCode, comment })
 }
 
 export function listJoinRequests(orgId: string) {
@@ -25,6 +25,6 @@ export function approveJoinRequest(orgId: string, requestId: string) {
   return api.post(`/orgs/${orgId}/join-requests/${requestId}/approve`)
 }
 
-export function rejectJoinRequest(orgId: string, requestId: string) {
-  return api.post(`/orgs/${orgId}/join-requests/${requestId}/reject`)
+export function rejectJoinRequest(orgId: string, requestId: string, reason?: string) {
+  return api.post(`/orgs/${orgId}/join-requests/${requestId}/reject`, reason ? { reason } : undefined)
 }

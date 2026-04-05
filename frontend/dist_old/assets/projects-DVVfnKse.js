@@ -1,0 +1,1 @@
+import{h as o}from"./index-DAP9TZ2K.js";function n(t){return o.get(`/orgs/${t}/projects`)}function g(t,r){return o.get(`/orgs/${t}/projects/${r}`)}function i(t,r,e){const s={name:r};return e!=null&&(s.description=e),o.post(`/orgs/${t}/projects`,s)}export{i as c,g,n as l};

@@ -8,6 +8,7 @@ import {
   Clock,
   Loader2,
   MessageSquare,
+  User,
   XCircle,
 } from 'lucide-react'
 import { useOrgStore } from '@/stores/orgStore'
@@ -22,8 +23,9 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { EmptyState } from '@/components/shared/EmptyState'
 import { StatCard } from '@/components/shared/StatCard'
 import { ApprovalStatusBadge } from '@/components/shared/ApprovalStatusBadge'
-import { ApprovalModal } from '@/components/shared/ApprovalModal'
+import { ApprovalModal, type ApprovalPayloadDetails } from '@/components/shared/ApprovalModal'
 import { Button } from '@/components/ui/button'
+import { ROLE_LABELS, type OrgRole } from '@/types'
 
 const ACTION_LABELS: Record<string, string> = {
   hire: 'Приём на работу',
@@ -31,6 +33,53 @@ const ACTION_LABELS: Record<string, string> = {
   move_department: 'Перемещение по отделам',
   change_position: 'Смена должности',
   change_role: 'Смена роли',
+}
+
+const ACTION_COLORS: Record<string, string> = {
+  hire: 'bg-emerald-500/10 text-emerald-600 border-emerald-200',
+  fire: 'bg-red-500/10 text-red-600 border-red-200',
+  move_department: 'bg-blue-500/10 text-blue-600 border-blue-200',
+  change_position: 'bg-amber-500/10 text-amber-600 border-amber-200',
+  change_role: 'bg-violet-500/10 text-violet-600 border-violet-200',
+}
+
+function getPayloadSummary(approval: Approval): string | null {
+  const payload = approval.payload || {}
+  switch (approval.action_type) {
+    case 'move_department':
+      return payload.department ? `Отдел: ${payload.department}` : null
+    case 'change_position':
+      return payload.position ? `Должность: ${payload.position}` : null
+    case 'change_role': {
+      const role = payload.role as string | undefined
+      if (!role) return null
+      const label = ROLE_LABELS[role as OrgRole] || role
+      return `Роль: ${label}`
+    }
+    case 'hire': {
+      const role = payload.role as string | undefined
+      if (!role) return null
+      const label = ROLE_LABELS[role as OrgRole] || role
+      return `Роль: ${label}`
+    }
+    default:
+      return null
+  }
+}
+
+function buildModalDetails(approval: Approval): ApprovalPayloadDetails {
+  const payload = approval.payload || {}
+  const role = payload.role as string | undefined
+  return {
+    targetUserName: approval.target_user_name,
+    targetUserEmail: approval.target_user_email,
+    requesterName: approval.requester_name,
+    requesterEmail: approval.requester_email,
+    department: payload.department as string | undefined,
+    position: payload.position as string | undefined,
+    role: role,
+    roleLabel: role ? (ROLE_LABELS[role as OrgRole] || role) : undefined,
+  }
 }
 
 export default function CompanyApprovalsPage() {
@@ -74,16 +123,26 @@ export default function CompanyApprovalsPage() {
 
   async function handleApprove(comment?: string) {
     if (!activeOrgId || !selectedApproval) return
-    await approveApproval(activeOrgId, selectedApproval.id, comment)
-    toast.success(t('approval.approvedMsg', 'Действие одобрено'))
-    await loadApprovals()
+    try {
+      await approveApproval(activeOrgId, selectedApproval.id, comment)
+      toast.success(t('approval.approvedMsg', 'Действие одобрено'))
+      setSelectedApproval(null)
+      await loadApprovals()
+    } catch {
+      toast.error(t('approval.approveError', 'Не удалось одобрить действие'))
+    }
   }
 
   async function handleReject(comment: string) {
     if (!activeOrgId || !selectedApproval) return
-    await rejectApproval(activeOrgId, selectedApproval.id, comment)
-    toast.success(t('approval.rejectedMsg', 'Действие отклонено'))
-    await loadApprovals()
+    try {
+      await rejectApproval(activeOrgId, selectedApproval.id, comment)
+      toast.success(t('approval.rejectedMsg', 'Действие отклонено'))
+      setSelectedApproval(null)
+      await loadApprovals()
+    } catch {
+      toast.error(t('approval.rejectError', 'Не удалось отклонить действие'))
+    }
   }
 
   if (!activeOrgId) {
@@ -152,40 +211,86 @@ export default function CompanyApprovalsPage() {
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {filteredApprovals.map((approval) => (
-              <div
-                key={approval.id}
-                className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-accent/50"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-sm font-medium text-foreground">
-                      {ACTION_LABELS[approval.action_type] || approval.action_type}
-                    </p>
-                    <ApprovalStatusBadge status={approval.status} />
-                  </div>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t('approval.approverRoleLabel', 'Утверждает')}: {approval.approver_role === 'ceo' ? 'CEO' : 'Founder'}
-                    {' · '}
-                    {new Date(approval.created_at).toLocaleDateString()}
-                  </p>
-                  {approval.comment && (
-                    <p className="mt-1 text-xs text-muted-foreground italic">
-                      {approval.comment}
-                    </p>
-                  )}
-                </div>
+            {filteredApprovals.map((approval) => {
+              const payloadSummary = getPayloadSummary(approval)
+              const actionColor = ACTION_COLORS[approval.action_type] || 'bg-gray-500/10 text-gray-600 border-gray-200'
 
-                {canApprove && approval.status === 'pending' && (
-                  <button
-                    onClick={() => setSelectedApproval(approval)}
-                    className="shrink-0 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
-                  >
-                    {t('approval.review', 'Рассмотреть')}
-                  </button>
-                )}
-              </div>
-            ))}
+              return (
+                <div
+                  key={approval.id}
+                  className="px-5 py-4 transition-colors hover:bg-accent/50"
+                >
+                  <div className="flex items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      {/* Action type badge + status */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${actionColor}`}>
+                          {ACTION_LABELS[approval.action_type] || approval.action_type}
+                        </span>
+                        <ApprovalStatusBadge status={approval.status} />
+                      </div>
+
+                      {/* Target user */}
+                      {approval.target_user_name && (
+                        <div className="flex items-center gap-1.5 text-sm text-foreground">
+                          <User className="h-3.5 w-3.5 text-muted-foreground" />
+                          <span className="font-medium">{approval.target_user_name}</span>
+                          {approval.target_user_email && (
+                            <span className="text-muted-foreground">({approval.target_user_email})</span>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Payload details */}
+                      {payloadSummary && (
+                        <p className="text-sm text-foreground/80">
+                          {payloadSummary}
+                        </p>
+                      )}
+
+                      {/* Meta: requester, approver role, date */}
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground flex-wrap">
+                        {approval.requester_name && (
+                          <>
+                            <span>Запросил: {approval.requester_name}</span>
+                            <span>·</span>
+                          </>
+                        )}
+                        <span>Утверждает: {approval.approver_role === 'ceo' ? 'CEO' : 'Founder'}</span>
+                        <span>·</span>
+                        <span>{new Date(approval.created_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                        {approval.resolved_at && (
+                          <>
+                            <span>·</span>
+                            <span>
+                              {approval.status === 'approved' ? 'Одобрено' : 'Отклонено'}
+                              {' '}
+                              {new Date(approval.resolved_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Comment if resolved */}
+                      {approval.comment && approval.status !== 'pending' && (
+                        <p className="text-xs text-muted-foreground italic border-l-2 border-border pl-3 mt-1">
+                          {approval.comment}
+                        </p>
+                      )}
+                    </div>
+
+                    {canApprove && approval.status === 'pending' && (
+                      <button
+                        onClick={() => setSelectedApproval(approval)}
+                        className="shrink-0 rounded-lg border border-primary/20 bg-primary/5 px-3 py-1.5 text-xs font-medium text-primary hover:bg-primary/10 transition-colors"
+                      >
+                        {t('approval.review', 'Рассмотреть')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>
@@ -197,6 +302,7 @@ export default function CompanyApprovalsPage() {
           title={t('approval.reviewTitle', 'Рассмотрение заявки')}
           description={t('approval.reviewDesc', 'Одобрите или отклоните запрос сотрудника.')}
           actionType={ACTION_LABELS[selectedApproval.action_type] || selectedApproval.action_type}
+          details={buildModalDetails(selectedApproval)}
           onApprove={handleApprove}
           onReject={handleReject}
         />

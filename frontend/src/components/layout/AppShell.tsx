@@ -15,19 +15,16 @@ export function AppShell() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
 
   return (
-    <div className="app-shell-stage relative flex h-screen overflow-hidden bg-background">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-24 left-[14%] h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-        <div className="absolute top-[18%] right-[8%] h-72 w-72 rounded-full bg-shell-company/10 blur-3xl" />
-        <div className="absolute bottom-[-6rem] left-[38%] h-72 w-72 rounded-full bg-shell-project/10 blur-3xl" />
-      </div>
+    <div className="app-shell-stage relative flex h-screen overflow-hidden">
       <CommandPalette />
+
+      {/* Accessibility: skip link */}
       <a href="#main-content" className="skip-to-content">
         {t('a11y.skipToContent', 'Skip to content')}
       </a>
 
-      {/* Desktop sidebar — hidden on mobile */}
-      <div className="hidden md:block" role="complementary" aria-label="Sidebar">
+      {/* Desktop sidebar */}
+      <div className="hidden md:flex" role="complementary" aria-label="Sidebar">
         <ShellSidebar />
       </div>
 
@@ -37,10 +34,16 @@ export function AppShell() {
         onClose={() => setMobileDrawerOpen(false)}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col overflow-hidden">
+      {/* Main content area */}
+      <div className="relative flex flex-1 flex-col overflow-hidden">
         <ShellHeader onMobileMenuToggle={() => setMobileDrawerOpen(true)} />
-        <main id="main-content" className="page-enter flex-1 overflow-auto" role="main">
-          <div className="mx-auto flex min-h-full w-full max-w-[var(--content-max-width)] flex-col px-4 py-4 md:px-6 md:py-6">
+
+        <main
+          id="main-content"
+          className="flex-1 overflow-y-auto overflow-x-hidden"
+          role="main"
+        >
+          <div className="mx-auto flex min-h-full w-full max-w-[var(--content-max-width)] flex-col px-4 py-5 md:px-[var(--page-gutter)] md:py-6 lg:px-8">
             <Outlet />
           </div>
         </main>
